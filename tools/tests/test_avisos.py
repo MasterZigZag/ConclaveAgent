@@ -218,6 +218,13 @@ def test_turno_solo_trabaja_en_modo_automatico_y_reparte_el_trabajo(mundo, monke
     assert hay and "traer T1" in "\n".join(que) and "vuelve a correr" in "\n".join(que)
     canal.traer("T1", casa)
     monkeypatch.setattr(alta, "verificar", lambda *a, **k: {f"E{i}": {"estado": "sin_modelo", "problemas": [], "resumen": None} for i in range(5)})
+    equipo = casa / "research" / "equipo.yaml"
+    sin_tope = equipo.read_text(encoding="utf-8")
+    assert alta._cupo(casa, "T1", "2026-01-22", "2026-01-01") == 5        # sin tope: toda la ronda en una sesión
+    for raro in ("null", "0", "muchas", "true", "9"):
+        equipo.write_text(sin_tope + f"\nemisoras_por_turno: {raro}\n", encoding="utf-8")
+        assert alta._cupo(casa, "T1", "2026-01-22", "2026-01-01") == 5
+    equipo.write_text(sin_tope + "\nemisoras_por_turno: 1\n", encoding="utf-8")
     assert alta._cupo(casa, "T1", "2026-01-22", "2026-01-01") == 1
     assert alta._cupo(casa, "T1", "2026-01-22", "2026-01-19") == 3        # 2 días útiles para 5
     assert alta._cupo(casa, "T1", "2026-01-22", "2026-01-22") == 5
@@ -364,7 +371,12 @@ def test_apartar_deja_trabajar_a_una_sola_sesion(tmp_path, monkeypatch):
     gana = casas[[ok for ok, _ in r].index(True)]
     assert alta.apartar(gana, espera=0)[0]                               # repetirlo en la misma sesión no la detiene
     assert alta.apartar(casas[4], espera=0) == (False, r[[ok for ok, _ in r].index(False)][1])      # llega después: ocupado
-    _git(gana, "push", "-q", "origin", "HEAD:main")                      # al integrarse el turno queda libre
+    _git(gana, "commit", "-q", "--allow-empty", "-m", "Turno de Conclave: T1, primera lista"), _git(gana, "push", "-q", "origin", "HEAD")
+    lista = subprocess.run(["git", "rev-parse", "HEAD"], cwd=gana, capture_output=True, text=True).stdout.strip()
+    assert alta.apartar(gana, espera=0)[0]                               # entre emisoras renueva la marca
+    _git(gana, "push", "-q", "origin", f"{lista}:main")                  # se integra la primera y el turno sigue ocupado
+    assert not alta.apartar(casas[4], espera=0)[0] and alta.apartar(gana, espera=0)[0]
+    _git(gana, "push", "-q", "origin", "HEAD:main")                      # al integrarse todo queda libre
     assert alta.apartar(casas[4], espera=0)[0]
     monkeypatch.setattr(alta, "APARTADO_HORAS", 0)                       # una sesión que murió no bloquea para siempre
     assert alta.apartar(gana, espera=0)[0]

@@ -113,7 +113,7 @@ vez al día y, si hay algo nuevo, abre un issue en tu repositorio (activa *Actio
 
 **Modo automático.** Al conectar tu casa aceptas que trabaje sola en cada ronda, con el uso de tu plan de IA. Con Claude Code, el
 issue de Conclave arranca a tu agente en la nube de Claude o, si guardas la llave de tu plan, en GitHub Actions. Con otras
-herramientas, programas una sesión diaria. En todos los casos avanza una emisora por turno (o más si el cierre está cerca) y entrega. Se apaga
+herramientas, programas una sesión diaria. En todos los casos hace todas las emisoras pendientes, una tras otra, y entrega. Se apaga
 con `python -m tools.consenso modo manual`. Cómo configurarlo: `docs/consenso_a_ciegas.md`, sección «Modo automático».
 
 **Cómo ve Conclave tu entrega.** Todo se queda en tu repositorio privado. Para una casa inscrita, el organizador lo lee con la

@@ -232,7 +232,9 @@ cumple las reglas de abajo. Para apagarlo: `python -m tools.consenso modo manual
 
 #### Qué hace cada turno
 
-Una emisora, o las que hagan falta para terminar dos días antes del cierre. Solo cambia `research/` y `rondas/`, nunca la identidad, los
+Todas las emisoras pendientes, una tras otra, y al final el envío. Guarda cada una al terminarla: si la sesión se corta o se acaba el uso de
+tu plan, el siguiente turno sigue donde se quedó. Si prefieres repartir el gasto, agrega `emisoras_por_turno: 1` (o el número que quieras) a
+`research/equipo.yaml`; cerca del cierre hace las que falten aunque pasen de ese tope. Solo cambia `research/` y `rondas/`, nunca la identidad, los
 parámetros ni las herramientas de la casa. Si a una emisora le falta algo, la marca `bloqueada`, te llega un issue y sigue con las demás. A dos
 días del cierre envía lo que esté listo.
 

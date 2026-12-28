@@ -8,6 +8,7 @@ persona: balanceada       # estilo de la casa: value | growth | balanceada | ...
 operador: usuario-principal
 modo_trabajo: manual      # automatico: la casa trabaja sola en cada ronda | manual: espera a una persona. Cámbialo con
                           # `python -m tools.consenso modo automatico|manual`
+emisoras_por_turno: null  # null: toda la ronda en una sesión | un número: tope por sesión, para repartir el gasto del plan
 harness: claude-code      # claude-code | codex | gemini-cli | grok | ...
 proveedor_llm: anthropic
 # Modelo por defecto del equipo y excepciones por rol. Lo declara el operador (identificador exacto del modelo);
