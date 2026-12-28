@@ -1,0 +1,106 @@
+# Parámetros de la casa. Solo el Head of Research los modifica (y documenta el cambio en research/bitacora.md).
+
+calificaciones:
+  # Rendimiento total esperado a 12 meses = (PO / precio - 1) + rendimiento por dividendo NTM
+  compra_min_rendimiento: 0.15   # >= 15%  -> COMPRA
+  venta_max_rendimiento: 0.0     # < 0%    -> VENTA ; en medio -> MANTENER
+
+costo_capital:
+  # El Ke es juicio de cada casa. Dos caminos (docs/metodologia_valuacion.md):
+  #  (a) un Ke nominal en MXN de tu casa aquí (una tasa en decimales): el motor lo aplica a tus modelos;
+  #  (b) null: CAPM de Damodaran con la beta, lambda y prima específica de `valuation` en cada modelo.
+  ke_mxn_fijo: null
+
+revision_resultados:
+  # Revisión post-resultados (regla del 2026-12-14; manual, sección 5.1; python -m tools.dashboard revision).
+  # Varianza real vs nuestro estimado congelado (última foto anterior al reporte). |varianza| > umbral => relevante.
+  plazo_dias_habiles: 2          # la revisión (con el reporte trimestral) vence 2 días hábiles después del reporte
+  alerta_dias_previos: 7         # el arranque de sesión avisa los reportes de los próximos 7 días
+  umbrales:
+    ingresos: 0.03
+    ingresos_por_intereses: 0.03
+    margen_financiero: 0.03
+    noi: 0.03
+    ebitda: 0.05
+    ebit: 0.05
+    utilidad_bruta: 0.05
+    ffo: 0.05
+    affo: 0.05
+    estimaciones_preventivas: 0.10
+    utilidad_neta: 0.10
+    otras: 0.10
+    margen_pb: 100               # márgenes EBITDA y neto, en puntos base
+
+alertas:
+  peso_valor_terminal_max: 0.75  # alerta si el VT pesa más de 75% del valor empresa
+  spread_minimo_wacc_g: 0.02     # error si WACC (o Ke) - g < 2 pp
+  dias_max_precio: 10            # alerta si el precio tiene más de 10 días al correr el modelo
+
+montecarlo:
+  # Distribución del PO (tools/modelo/montecarlo.py; metodología en docs/metodologia_valuacion.md, sección Montecarlo).
+  # Un choque por variable y simulación, aplicado a todos los años proyectados; choques independientes.
+  # pb = desviación estándar en puntos base (aditivo); rel = desviación estándar relativa (lognormal, media 1).
+  # Simulación conjunta (2026-12-09): los choques comunes (Ke, g, re-rating, cap rate, FX y commodities) de la
+  # simulación i son los mismos para todas las emisoras (generador común semilla + i); los idiosincráticos usan
+  # semilla + crc32 del ticker. Riesgo del portafolio y del IPC: python -m tools.modelo montecarlo-portafolio.
+  simulaciones: 2000
+  semilla: 20261208                 # común: semilla + i; idiosincráticos: semilla + crc32 del ticker (reproducible)
+  intentos_idiosincraticos: 20      # re-sorteos de los idiosincráticos si el motor rechaza la simulación i; luego PO null
+  bins: 36                          # intervalos del histograma (P0.5 a P99.5)
+  costo_capital_pb: 100             # Ke (vía la prima específica; también mueve el WACC)
+  crecimiento_terminal_pb: 50
+  multiplos_rel: 0.15               # un choque común a VE/EBITDA, P/U y rendimientos objetivo (re-rating)
+  cap_rate_pb: 50                   # FIBRAs con NAV
+  fx_12m_rel: 0.08                  # USDMXN a 12 meses, solo emisoras que reportan en USD
+  corporativo:
+    crecimiento_ingresos_pb: 200     # σ del desplazamiento persistente en sectores sin σ anual propio
+    margen_ebitda_rel: 0.08         # sectores sin σ propio
+    capex_rel: 0.10
+    # σ de margen EBITDA por sector (2026-12-09; `python -m tools.modelo sigma-margenes`): por emisora corporativa,
+    # desviación estándar muestral de ln(margen_t / margen promedio) en los años históricos del modelo.yaml
+    # (historical.ebitda / historical.revenue; ≥ 3 años con EBITDA > 0); por sector, mediana de sus emisoras
+    # (meta.sector), con piso de 4% y tope de 30%. fibras y financiero: una sola emisora. Valores de la casa original.
+    margen_ebitda_rel_por_sector: {consumo: 0.066, fibras: 0.04, financiero: 0.041, industriales: 0.0683, materiales: 0.1231, telecom_medios: 0.0408}
+    # σ ANUAL del crecimiento de ingresos por sector (2026-12-11; `python -m tools.modelo sigma-ingresos`): por emisora
+    # corporativa, desviación estándar muestral de ln(ingresos_t / ingresos_t-1) en los años históricos del modelo.yaml
+    # (≥ 3 crecimientos); por sector, mediana de sus emisoras, con piso de 3% y tope de 20%. El motor aplica un choque
+    # INDEPENDIENTE por año N(0, σ_anual): el nivel de ingresos sigue una caminata aleatoria (dispersión ∝ √k).
+    # Sectores sin σ: crecimiento_ingresos_pb como desplazamiento persistente. Muestra
+    # corta (4 crecimientos en la mayoría): industriales incluye la recuperación pos-COVID de aeropuertos (2022).
+    # fibras y financiero: una sola emisora; telecom_medios en el piso (mediana 1.9%). Valores de la casa original.
+    crecimiento_ingresos_anual_por_sector: {consumo: 0.0484, fibras: 0.0384, financiero: 0.0508, industriales: 0.1235, materiales: 0.103, telecom_medios: 0.03}
+  # Choque común de commodities (2026-12-09): σ lognormal del nivel de precio normalizado, por commodity. Un factor
+  # f_c (media 1) por simulación, común a todas las emisoras; cada modelo declara sus elasticidades en su bloque
+  # `montecarlo.commodities`. Formato: <nombre>: {sigma_rel: x, fuente: "..."}. Los σ los calcula el analista de
+  # materiales (cobre, plata, oro, zinc, spread_pta_pet, spread_pvc, acero_largos, ...) y los aprueba el Head;
+  # un commodity declarado en un modelo sin σ aquí es error de validación.
+  commodities:   # aprobados por el Head 2026-12-09 (propuesta de analyst-materiales, deck: montecarlo_sigma); energía pendiente
+    cobre: {sigma_rel: 0.17, estado: base, periodo: "2014-2025", fuente: "LME, promedio anual (Grupo México, AIF 2025 pp. 113-114 y AIF 2023 pp. 105-106, BMV infoanua_1554188_2025 / infoanua_1369886_2023)"}
+    molibdeno: {sigma_rel: 0.4, estado: base, periodo: "2014-2025", fuente: "Platt's Metals Week Dealer Oxide, promedio anual (Grupo México, AIF 2025 y AIF 2023)"}
+    plata: {sigma_rel: 0.22, estado: base, periodo: "2014-2025", fuente: "COMEX, promedio anual (Grupo México, AIF 2025 y AIF 2023)"}
+    zinc: {sigma_rel: 0.14, estado: base, periodo: "2014-2025", fuente: "LME, promedio anual (Grupo México, AIF 2025 y AIF 2023)"}
+    oro: {sigma_rel: 0.22, estado: provisional, periodo: "2020-2025", fuente: "London, promedio anual (Peñoles, Informe Anual 2025 y 2024, 'Cotizaciones y usos de los metales')"}
+    plomo: {sigma_rel: 0.08, estado: provisional, periodo: "2020-2025", fuente: "LME, promedio anual (Peñoles, Informe Anual 2025 y 2024)"}
+    acero_largos: {sigma_rel: 0.16, estado: base, periodo: "2013-2025", fuente: "Spread realizado precio - chatarra de ICH consolidado en USD de 2026 (este deck: no_metalicos.acero_largos_ich.serie_larga_real_2026; report"}
+    pvc: {sigma_rel: 0.3, estado: provisional, periodo: "2021-2025", fuente: "Precio realizado de resinas de Orbia (este deck: no_metalicos.pvc_resinas.observado_realizado_orbia; Informes Anuales 2023 y 2025)"}
+    pta_pet: {sigma_rel: 0.29, estado: provisional, periodo: "2021-2025", fuente: "EBITDA comparable por tonelada de Poliéster de Alpek (este deck: no_metalicos.pta_pet.observado_ebitda_t_poliester)"}
+    cemento_eua: {sigma_rel: 0.12, estado: provisional, periodo: "2018-2025", fuente: "Índice del precio realizado del cemento de GCC en EUA (variaciones anuales en USD, reportes 4T19-4T23 XBRL BMV e informe anual 2025; GCC/not"}
+    cemento_mexico: {sigma_rel: 0.07, estado: provisional, periodo: "2018-2025", fuente: "Índice del precio realizado del cemento de GCC en México (pesos; GCC/notas.md), deflactado con la inflación LP de México de la casa (3.5%)"}
+    petroleo_brent: {sigma_rel: 0.26, estado: base, periodo: "2014-2025", fuente: "Yahoo Finance BZ=F (NYMEX, frente), promedio anual de cierres diarios; ventana igual a metales (Head 2026-12-10)"}
+    gas_natural: {sigma_rel: 0.31, estado: base, periodo: "2011-2025", fuente: "Yahoo Finance NG=F (NYMEX, frente), promedio anual de cierres diarios"}
+  banco: {crecimiento_cartera_pb: 200, min_rel: 0.05, costo_riesgo_rel: 0.20, costo_riesgo_max_pb: 150, eficiencia_rel: 0.04}
+  fibra: {ocupacion_pb: 150, crecimiento_renta_pb: 150, margen_noi_rel: 0.03}
+
+beta_excepciones: {}
+  # Excepciones a la regla de beta (prueba vs 1), por símbolo de Yahoo. Solo por decisión del usuario; tools.beta
+  # reporta la beta de la regla y aplica la excepción (campo beta_excepcion en la evidencia).
+  # Formato: <SIMBOLO.MX>: {beta: 1.0, fecha: AAAA-MM-DD, motivo: "..."}
+
+reportes:
+  disparador_cambio_valuacion: 0.10   # cambio de PO >= 10% o cambio de recomendación => nota de cambio de valuación
+  plazo_reporte_trimestral_dias: 2    # días hábiles después de la publicación de resultados
+
+publicacion:
+  # Carpeta donde el Head copia los PDF publicados tras el visto bueno final (opcional): enlace o
+  # identificador de la carpeta del usuario, p. ej. en Google Drive. Vacío = no se copian.
+  drive_carpeta_raiz: null

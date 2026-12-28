@@ -1,0 +1,19 @@
+# Calendario de resultados trimestrales y registro de la revisión post-resultados (docs/manual_de_research.md,
+# sección 5.1). Lo mantiene el Head con los analistas; el arranque de sesión (tools/estado_sesion.py) y
+# `python -m tools.dashboard calendario` avisan reportes próximos y revisiones vencidas.
+#
+# Por emisora y trimestre:
+#   fecha:       AAAA-MM-DD de publicación de resultados (null = [DATO PENDIENTE])
+#   tipo_fecha:  confirmada (aviso de la emisora / BMV) | estimada (misma semana del año previo; citar)
+#   fuente:      documento o URL de la fecha
+#   estado:      pendiente | publicado | revisado
+#   revision:    {fecha, decision: MANTENER | CAMBIO, recomendacion, reporte}  (la llena el Head al aprobar)
+#
+# Ejemplo de un periodo:
+#   4T26:
+#     cierre: 2026-12-31
+#     foto_previa: null          # fecha de la foto con los estimados congelados (antes del primer reporte)
+#     plazo_legal: null          # fecha límite legal de entrega a la bolsa; citar la fuente al llenarla
+#     emisoras:
+#       WALMEX: {fecha: null, tipo_fecha: null, fuente: null, estado: pendiente, revision: null}
+periodos: {}

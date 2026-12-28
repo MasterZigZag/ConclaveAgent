@@ -1,0 +1,78 @@
+# Modelo de banco / grupo financiero __TICKER__
+# Llena TODOS los null. Cifras en moneda de reporte y `meta.units`.
+# Correr:  python -m tools.modelo correr research/cobertura/__SECTOR__/__TICKER__/modelo.yaml
+
+meta:
+  ticker: __TICKER__
+  serie: null
+  name: null
+  sector: __SECTOR__
+  model_type: banco
+  currency: MXN
+  units: millones
+  analyst: null
+  last_update: null
+  projection_years: 5
+
+market:
+  price: null
+  price_currency: MXN
+  price_date: null
+  shares_outstanding: null
+  balance_date: null
+  book_equity: null           # capital contable controladora al último trimestre
+
+historical:
+  source: null                # OBLIGATORIO (reportes anuales, CNBV, RI)
+  years: [2021, 2022, 2023, 2024, 2025]
+  loans: [null, null, null, null, null]                 # cartera de crédito total (bruta o neta: sé consistente)
+  deposits: [null, null, null, null, null]              # captación tradicional
+  total_assets: [null, null, null, null, null]
+  earning_assets: [null, null, null, null, null]        # activos productivos (base del MIN)
+  equity: [null, null, null, null, null]
+  net_interest_income: [null, null, null, null, null]   # margen financiero
+  fee_income: [null, null, null, null, null]            # comisiones netas
+  other_income: [null, null, null, null, null]          # intermediación, seguros/pensiones netos, otros
+  operating_expenses: [null, null, null, null, null]
+  provisions: [null, null, null, null, null]            # estimaciones preventivas
+  tax: [null, null, null, null, null]
+  minority_net_income: [null, null, null, null, null]
+  net_income: [null, null, null, null, null]
+  dps: [null, null, null, null, null]
+  shares: [null, null, null, null, null]
+
+assumptions:
+  loan_growth: [null, null, null, null, null]
+  deposit_growth: [null, null, null, null, null]
+  loans_to_assets: null       # si es null se usa el último histórico
+  earning_assets_to_assets: null
+  nim: [null, null, null, null, null]       # MIN sobre activos productivos promedio (ligado a la trayectoria de Banxico)
+  fee_growth: null
+  other_income_growth: 0
+  cost_to_income: null        # índice de eficiencia (gastos / ingresos totales)
+  cost_of_risk: null          # estimaciones / cartera promedio
+  tax_rate: null
+  minority_pct_net_income: 0
+  payout_ratio: null
+  buybacks: 0
+  share_change: 0
+  rwa_density: null           # APR / activos (opcional) para aproximar capital/APR
+  rationale:
+    nim: null
+    credit_quality: null
+    growth: null
+
+valuation:
+  # Costo de capital: marco Damodaran (ver docs/metodologia_valuacion.md). "macro" = research/macro/supuestos_macro.yaml
+  risk_free_usd: macro        # rf USD ajustada de Damodaran (T-bond - diferencial EUA)
+  mature_erp: macro           # ERP implícita S&P 500 (Damodaran)
+  country_risk_premium: macro # CRP México (Damodaran)
+  country_risk_lambda: beta   # "beta" (enfoque beta de Damodaran) o número (exposición a riesgo país; justificar)
+  beta: null
+  specific_risk_premium: 0
+  terminal_growth: null
+  sustainable_roe: null       # si es null se usa el ROE del último año proyectado
+  multiples:
+    pe_target: null
+  weights: {residual_income: null, pbv: null}   # tu decisión, con justificación; deben sumar 1 (rangos sugeridos en docs/metodologia_valuacion.md)
+  rationale: null

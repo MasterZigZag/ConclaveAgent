@@ -1,0 +1,75 @@
+# Modelo FIBRA / inmobiliaria de renta __TICKER__
+# Llena TODOS los null. Cifras en moneda de reporte y `meta.units`; ABR en m² (o miles de m², consistente).
+# Correr:  python -m tools.modelo correr research/cobertura/__SECTOR__/__TICKER__/modelo.yaml
+
+meta:
+  ticker: __TICKER__
+  serie: null                 # ej. "11", "14"
+  name: null
+  sector: __SECTOR__
+  model_type: fibra
+  currency: MXN               # USD si reporta en dólares (ej. FIBRAPL)
+  units: millones
+  analyst: null
+  last_update: null
+  projection_years: 5
+
+market:
+  price: null
+  price_currency: MXN
+  price_date: null
+  shares_outstanding: null    # CBFIs en circulación (millones)
+  balance_date: null
+  net_debt: null
+
+historical:
+  source: null                # OBLIGATORIO
+  years: [2021, 2022, 2023, 2024, 2025]
+  gla_m2: [null, null, null, null, null]                 # área bruta rentable al cierre
+  occupancy: [null, null, null, null, null]              # ocupación al cierre (0-1)
+  total_revenue: [null, null, null, null, null]
+  noi: [null, null, null, null, null]
+  ebitda: [null, null, null, null, null]
+  net_interest_expense: [null, null, null, null, null]
+  maintenance_capex: [null, null, null, null, null]
+  distribution_per_cbfi: [null, null, null, null, null]
+  investment_properties: [null, null, null, null, null]
+  cash: [null, null, null, null, null]
+  total_debt: [null, null, null, null, null]
+  equity: [null, null, null, null, null]
+  cbfis: [null, null, null, null, null]
+
+assumptions:
+  gla_growth: [null, null, null, null, null]
+  occupancy: [null, null, null, null, null]
+  rent_growth: [null, null, null, null, null]   # crecimiento del ingreso por m² ocupado (inflación + spreads de renovación + FX)
+  noi_margin: null
+  admin_pct_revenue: null
+  cost_of_debt: null
+  cash_yield: null
+  maintenance_capex_pct_noi: null
+  development_capex: 0        # inversión en desarrollo/adquisiciones por año (monto)
+  property_revaluation: 0     # revaluación anual de propiedades (% del valor)
+  payout_affo: null           # distribución / AFFO
+  debt_change: 0
+  equity_issuance: 0
+  cbfi_change: 0
+  rationale:
+    rents: null
+    occupancy: null
+    pipeline: null
+
+valuation:
+  # Costo de capital: marco Damodaran (ver docs/metodologia_valuacion.md). "macro" = research/macro/supuestos_macro.yaml
+  risk_free_usd: macro        # rf USD ajustada de Damodaran (T-bond - diferencial EUA)
+  mature_erp: macro           # ERP implícita S&P 500 (Damodaran)
+  country_risk_premium: macro # CRP México (Damodaran)
+  country_risk_lambda: beta   # "beta" (enfoque beta de Damodaran) o número (exposición a riesgo país; justificar)
+  beta: null
+  specific_risk_premium: 0
+  terminal_growth: null       # crecimiento de distribuciones a perpetuidad
+  mid_year: true
+  cap_rate: null              # cap rate objetivo para NAV (justificar vs transacciones recientes)
+  affo_yield_target: null
+  weights: {ddm: null, nav: null, affo_yield: null}   # tu decisión, con justificación; deben sumar 1 (rangos sugeridos en docs/metodologia_valuacion.md)
+  rationale: null

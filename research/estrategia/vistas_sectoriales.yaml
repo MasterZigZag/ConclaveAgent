@@ -1,0 +1,20 @@
+# Vista del Strategist (fuente única para el resto del equipo). La escribe el strategist cuando hay masa crítica de
+# cobertura; mientras `estado` sea `sin_inicializar` no entra en los envíos de consenso.
+# postura: SOBREPONDERAR | NEUTRAL | SUBPONDERAR
+estado: sin_inicializar        # sin_inicializar | preliminar | vigente
+fecha: null
+responsable: strategist
+postura_general: null
+ipc_objetivo: {nivel: null, variacion_precio: null, rendimiento_total_estimado: null, fecha_objetivo: null, metodo: null}
+sectores:
+  consumo: {postura: null, conviccion: null, top_pick: null, racional: null}
+  financiero: {postura: null, conviccion: null, top_pick: null, racional: null}
+  telecom_medios: {postura: null, conviccion: null, top_pick: null, racional: null}
+  materiales: {postura: null, conviccion: null, top_pick: null, racional: null}
+  industriales: {postura: null, conviccion: null, top_pick: null, racional: null}
+  fibras: {postura: null, conviccion: null, top_pick: null, racional: null}
+top_picks: []                  # [{rango, ticker, sector, recomendacion, precio, po, rte, peso, peso_ipc, racional}]
+# Portafolio modelo: lo lee `python -m tools.modelo montecarlo-portafolio`. Los pesos deben sumar 1.
+portafolio_modelo: []          # [{ticker, peso, peso_ipc, activo_pp, tope}]
+riesgos: []
+datos_pendientes: []

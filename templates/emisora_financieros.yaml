@@ -1,0 +1,49 @@
+# Datos complementarios para el dashboard web de Tu Casa Research (NO los usa el motor de valuación).
+# Ruta: research/cobertura/<sector>/<TICKER>/financieros.yaml
+# Especificación completa: docs/datos_dashboard.md
+# Validar:  python -m tools.dashboard validar research/cobertura/<sector>/<TICKER>/financieros.yaml
+#
+# Reglas:
+# - Mismas unidades, moneda y DEFINICIONES que modelo.yaml (p. ej. UN = utilidad neta controladora tal como la
+#   define el modelo; EBIT = EBITDA - D&A del modelo).
+# - Reportado (A / trimestres sin "E") con fuente por periodo. Estimado (E) consistente con el modelo anual:
+#   1T26+2T26+3T26+4T26E = 2026E del modelo; 1T27E..4T27E suman 2027E; trimestres de 2024 y 2025 suman el anual
+#   histórico del modelo (tolerancia 0.5%; si no cuadra por reexpresión, explicarlo en `notas`).
+# - Lo que no exista o no se encontró: null + explicación en `notas` ("no aplica: ..." o "[DATO PENDIENTE] ...").
+
+ticker: TICKER
+moneda: MXN                 # igual que meta.currency del modelo
+unidades: millones
+actualizado: 2026-12-08
+analista: analyst-xxx
+revisado_por: null        # lo pone SOLO el Head al aprobar (head-of-research); sin esto no se publica en el dashboard
+
+anual:
+  # Solo las líneas que el motor no tiene. Mismos años que el modelo (A históricos + E proyectados).
+  periodos: [2021A, 2022A, 2023A, 2024A, 2025A, 2026E, 2027E, 2028E, 2029E, 2030E]
+  # corporativo:
+  utilidad_bruta: [null, null, null, null, null, null, null, null, null, null]
+  # banco (en lugar de utilidad_bruta):
+  # ingresos_por_intereses: [...]
+  fuentes:
+    2025A: "Comunicado 4T25 (BMV), estado de resultados"
+  supuestos: >-
+    Margen bruto estimado por año y por qué es consistente con el margen EBITDA del modelo.
+
+trimestral:
+  periodos: [1T24, 2T24, 3T24, 4T24, 1T25, 2T25, 3T25, 4T25, 1T26, 2T26, 3T26, 4T26E, 1T27E, 2T27E, 3T27E, 4T27E]
+  # corporativo: ingresos, utilidad_bruta, ebitda, ebit, utilidad_neta
+  # banco:       ingresos_por_intereses, margen_financiero, estimaciones_preventivas, utilidad_neta
+  # fibra:       ingresos, noi, ebitda, ffo, affo
+  ingresos: []
+  utilidad_bruta: []
+  ebitda: []
+  ebit: []
+  utilidad_neta: []
+  fuentes:
+    1T24: "Comunicado 1T24 (BMV, eventemi_...)"
+  supuestos: >-
+    Cómo se repartieron 2026E y 2027E del modelo entre trimestres (estacionalidad observada 2024-2025).
+
+notas:
+  utilidad_bruta: "no aplica: ..."

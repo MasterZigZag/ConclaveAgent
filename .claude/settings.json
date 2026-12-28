@@ -1,0 +1,39 @@
+{
+  "agent": "head-of-research",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && python3 -m tools.estado_sesion",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "deny": [
+      "mcp__claude-code-remote__list_sessions",
+      "mcp__claude-code-remote__list_events",
+      "mcp__claude-code-remote__get_event",
+      "mcp__claude-code-remote__send_message",
+      "mcp__claude-code-remote__create_session",
+      "mcp__claude-code-remote__resolve_project_session",
+      "mcp__claude-code-remote__add_repo",
+      "mcp__claude-code-remote__list_repos",
+      "mcp__claude-code-remote__request_computer_folder",
+      "mcp__claude-artifacts__read_artifact",
+      "mcp__claude-artifacts__read_shared_artifact",
+      "mcp__claude-artifacts__list_artifacts",
+      "mcp__claude-artifacts__list_files",
+      "mcp__claude-artifacts__read_file",
+      "mcp__claude-artifacts__read_comments",
+      "mcp__claude-artifacts__read_all_comments",
+      "mcp__Google_Drive",
+      "mcp__Gmail",
+      "mcp__Claude_Docs"
+    ]
+  }
+}

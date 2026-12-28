@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ (meta.ticker ~ ' - ') if meta.ticker }}{{ titulo }}</title>
+<style>
+:root {
+  --primario: {{ marca.colores.primario }}; --primario-claro: {{ marca.colores.primario_claro }};
+  --tinta: {{ marca.colores.tinta }}; --tinta-2: {{ marca.colores.tinta_secundaria }};
+  --reglas: {{ marca.colores.reglas }}; --fondo-recuadro: {{ marca.colores.fondo_recuadro }};
+  --compra: {{ marca.colores.compra }}; --mantener: {{ marca.colores.mantener }}; --venta: {{ marca.colores.venta }};
+  --fuente: {{ marca.tipografia.texto }};
+}
+{{ css | safe }}
+</style>
+</head>
+<body class="{{ 'borrador' if borrador }}">
+{% if borrador %}<div class="marca-agua">BORRADOR</div>{% endif %}
+<header class="banda">
+  <div class="logo">{{ logo | safe }}</div>
+  <div class="banda-der">
+    <div class="tipo">{{ tipo }}</div>
+    <div class="fecha">{{ fecha }}</div>
+  </div>
+</header>
+
+<section class="titulo">
+  {% if r %}<div class="emisora">{{ meta.clave_bmv or r.ticker }}{% if meta.serie %} {{ meta.serie }}{% endif %} · {{ r.name }} · {{ r.sector | replace('_', ' ') | capitalize }}</div>{% endif %}
+  <h1>{{ titulo }}</h1>
+</section>
+
+{% if r %}
+<aside class="datos">
+  <div class="recom recom-{{ r.rating | lower }}"><span class="recom-etq">Recomendación</span><span class="recom-val">{{ r.rating }}</span></div>
+  <table class="kv">
+    {% if usd %}<tr><th>Precio ({{ r.price_date }})</th><td>USD {{ usd.precio | ps }}</td></tr>
+    <tr><th>Equivalente en {{ r.price_currency }}</th><td>{{ r.price_currency }} {{ r.price | ps }}</td></tr>
+    <tr class="fuerte"><th>Precio objetivo 12m</th><td>USD {{ usd.po | ps }}</td></tr>
+    <tr><th>PO en {{ r.price_currency }} (referencia)</th><td>{{ r.price_currency }} {{ r.target_price | ps }}</td></tr>
+    <tr><th>Potencial (USD)</th><td>{{ usd.potencial | pct }}</td></tr>
+    <tr><th>Rend. por {{ 'distribución' if distribucion else 'dividendo' }} NTM</th><td>{{ r.dividend_yield_ntm | pct }}</td></tr>
+    <tr class="fuerte"><th>Rendimiento total esperado (USD)</th><td>{{ usd.rte | pct }}</td></tr>
+    {% else %}
+    <tr><th>Precio ({{ r.price_date }})</th><td>{{ r.price_currency }} {{ r.price | ps }}</td></tr>
+    <tr class="fuerte"><th>Precio objetivo 12m{% if ajuste %} ({{ ajuste.etiqueta }}){% endif %}</th><td>{{ r.price_currency }} {{ r.target_price | ps }}</td></tr>
+    {% if ajuste %}<tr><th>Potencial vs precio {{ ajuste.etiqueta }} ({{ ajuste.precio | ps }})</th><td>{{ ajuste.potencial | pct }}</td></tr>
+    {% else %}<tr><th>Potencial</th><td>{{ r.upside | pct }}</td></tr>{% endif %}
+    <tr><th>Rend. por {{ 'distribución' if distribucion else 'dividendo' }} NTM</th><td>{{ r.dividend_yield_ntm | pct }}</td></tr>
+    <tr class="fuerte"><th>Rendimiento total esperado</th><td>{{ r.expected_total_return | pct }}</td></tr>
+    {% endif %}
+    <tr><th>Costo de capital (Ke)</th><td>{{ r.cost_of_equity | pct }}</td></tr>
+    {% if r.wacc %}<tr><th>WACC / g</th><td>{{ r.wacc | pct }} / {{ r.terminal_growth | pct }}</td></tr>{% endif %}
+    <tr><th>Valor de mercado ({{ r.price_currency }} {{ r.units }})</th><td>{{ r.market_cap | mm }}</td></tr>
+    {% if r.pe_ntm %}<tr><th>P/U NTM</th><td>{{ r.pe_ntm | x if r.pe_ntm > 0 else 'n.s. (UPA negativa)' }}</td></tr>{% endif %}
+    {% if r.ev_ebitda_ntm %}<tr><th>VE/EBITDA NTM</th><td>{{ r.ev_ebitda_ntm | x }}</td></tr>{% endif %}
+    {% if r.pbv_current %}<tr><th>P/VL actual</th><td>{{ "%.2f" | format(r.pbv_current) }}x</td></tr>{% endif %}
+    {% if r.p_ffo_ntm %}<tr><th>P/FFO NTM</th><td>{{ r.p_ffo_ntm | x }}</td></tr>{% endif %}
+    {% if r.implied_cap_rate %}<tr><th>Cap rate implícito</th><td>{{ r.implied_cap_rate | pct }}</td></tr>{% endif %}
+  </table>
+  {% if ajuste and ajuste.nota %}<div class="analista">{{ ajuste.nota }}</div>{% endif %}
+  <div class="analista">{{ firma }}</div>
+</aside>
+{% endif %}
+
+<main class="cuerpo">
+{{ cuerpo | safe }}
+</main>
+
+<footer class="aviso">
+  <h3>Aviso legal</h3>
+  {{ aviso | safe }}
+  <p class="casa">{{ marca.casa.nombre }} · {{ marca.casa.lema }}{% if marca.casa.contacto %} · {{ marca.casa.contacto }}{% endif %}</p>
+</footer>
+</body>
+</html>

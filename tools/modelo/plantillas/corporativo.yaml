@@ -1,0 +1,92 @@
+# Modelo corporativo __TICKER__ (empresa no financiera)
+# Llena TODOS los null. Cifras en la moneda de reporte y unidades de `meta.units`.
+# Supuestos: escalar (se repite cada año) o lista con un valor por año proyectado.
+# Correr:  python -m tools.modelo correr research/cobertura/__SECTOR__/__TICKER__/modelo.yaml
+
+meta:
+  ticker: __TICKER__          # clave de pizarra BMV (ej. WALMEX)
+  serie: null                 # serie que cotiza (ej. "*", "B", "CPO")
+  name: null
+  sector: __SECTOR__
+  model_type: corporativo
+  currency: MXN               # moneda de REPORTE (MXN o USD)
+  units: millones
+  analyst: null               # ej. analyst-consumo
+  last_update: null           # AAAA-MM-DD
+  projection_years: 5         # mínimo 5 (estándar de la casa)
+
+market:
+  price: null                 # último precio de cierre
+  price_currency: MXN
+  price_date: null            # AAAA-MM-DD
+  shares_outstanding: null    # acciones en circulación diluidas (millones)
+  balance_date: null          # fecha del último reporte trimestral usado para deuda neta
+  net_debt: null              # deuda total (incl. arrendamientos si EBITDA es post-IFRS16) - caja e inversiones, al balance_date
+  minority_interest: null     # interés minoritario (valor en libros o de mercado, justificar)
+  investments_associates: 0   # inversiones en asociadas no consolidadas
+
+historical:
+  source: null                # OBLIGATORIO: ej. "Reportes anuales 2021-2025 y 3T26, BMV Emisnet / RI de la empresa"
+  years: [2021, 2022, 2023, 2024, 2025]
+  # --- estado de resultados
+  revenue: [null, null, null, null, null]
+  ebitda: [null, null, null, null, null]
+  d_and_a: [null, null, null, null, null]
+  net_interest_expense: [null, null, null, null, null]   # gasto financiero neto (positivo = gasto); incluye fluctuación cambiaria si aplica
+  other_income: [null, null, null, null, null]
+  tax: [null, null, null, null, null]
+  minority_net_income: [null, null, null, null, null]
+  net_income: [null, null, null, null, null]             # utilidad neta controladora
+  dps: [null, null, null, null, null]                    # dividendo por acción pagado en el año
+  # --- flujo
+  capex: [null, null, null, null, null]
+  # --- balance al cierre
+  cash: [null, null, null, null, null]
+  total_debt: [null, null, null, null, null]
+  net_working_capital: [null, null, null, null, null]    # cuentas por cobrar + inventarios - proveedores (operativo)
+  net_ppe: [null, null, null, null, null]                # activo fijo neto + intangibles + derechos de uso
+  minority_equity: [null, null, null, null, null]
+  equity: [null, null, null, null, null]                 # capital contable controladora
+  shares: [null, null, null, null, null]                 # acciones al cierre (millones)
+
+assumptions:
+  revenue_growth: [null, null, null, null, null]
+  ebitda_margin: [null, null, null, null, null]
+  d_and_a_pct_revenue: null
+  capex_pct_revenue: null
+  nwc_pct_revenue: null
+  tax_rate: null
+  cost_of_debt: null          # tasa sobre deuda inicial para gasto financiero
+  cash_yield: null            # rendimiento sobre caja inicial
+  minority_pct_net_income: 0
+  payout_ratio: null
+  other_income: 0
+  debt_change: 0              # emisión (+) / amortización (-) neta por año
+  buybacks: 0                 # monto de recompras por año
+  share_change: 0             # cambio en número de acciones por año (millones)
+  # Justifica los supuestos clave (el Head los va a retar):
+  rationale:
+    revenue: null
+    margins: null
+    capex: null
+
+valuation:
+  # Costo de capital: marco Damodaran (ver docs/metodologia_valuacion.md). "macro" = research/macro/supuestos_macro.yaml
+  risk_free_usd: macro        # rf USD ajustada de Damodaran (T-bond - diferencial EUA)
+  mature_erp: macro           # ERP implícita S&P 500 (Damodaran)
+  country_risk_premium: macro # CRP México (Damodaran)
+  country_risk_lambda: beta   # "beta" (enfoque beta de Damodaran) o número (exposición a riesgo país; justificar)
+  beta: null
+  specific_risk_premium: 0
+  cost_of_debt_pre_tax: null
+  marginal_tax_rate: 0.30
+  target_debt_to_capital: null
+  terminal_growth: null       # nominal en moneda del modelo; no debe exceder el crecimiento nominal de LP del macro
+  mid_year: true
+  # fx_spot: macro            # solo si currency != price_currency
+  # fx_12m: macro
+  multiples:
+    ev_ebitda_target: null    # múltiplo objetivo sobre EBITDA NTM a la fecha objetivo (justificar vs historia y pares)
+    pe_target: null
+  weights: {dcf: null, ev_ebitda: null}   # tu decisión, con justificación; deben sumar 1 (rangos sugeridos en docs/metodologia_valuacion.md)
+  rationale: null

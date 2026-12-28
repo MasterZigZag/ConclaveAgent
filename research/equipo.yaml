@@ -1,0 +1,14 @@
+# Identidad del equipo para la plataforma de consenso (ver docs/arquitectura_consenso.md).
+# Cada equipo (clon de la plantilla) tiene su propio archivo. Lo mantiene el Head of Research / el operador.
+# El `id` también forma el User-Agent con el que las herramientas se identifican al descargar datos
+# (manual de research, 3.5: acceso honesto) y el nombre de los envíos en research/envios/.
+id: tu-casa               # minúsculas, sin espacios; único entre equipos. CÁMBIALO al clonar la plantilla
+nombre: Tu Casa Research  # el mismo de marca/marca.yaml
+persona: balanceada       # estilo de la casa: value | growth | balanceada | ...
+operador: usuario-principal
+harness: claude-code      # claude-code | codex | gemini-cli | grok | ...
+proveedor_llm: anthropic
+# Modelo por defecto del equipo y excepciones por rol. Lo declara el operador (identificador exacto del modelo);
+# mientras esté vacío, `exportar` avisa y el envío sale con modelo_llm = null.
+modelo_llm: null
+modelos_por_rol: {}       # p. ej. {editor: <modelo>, analyst-consumo: <modelo>}

@@ -1,0 +1,45 @@
+# MODELO DE EJEMPLO (banco): emisora FICTICIA con cifras inventadas, solo para mostrar el formato del
+# motor y probar la instalación. No es una emisora real ni una recomendación.
+#   python -m tools.modelo correr ejemplos/banco/modelo.yaml
+# Los modelos reales se crean con `python -m tools.modelo nuevo <TICKER> --sector <sector> --tipo banco`
+# y viven en research/cobertura/<sector>/<TICKER>/. El motor avisará que el precio es antiguo: es normal.
+meta: {ticker: BANCODEMO, name: Banco Demo (ficticio), sector: financiero, model_type: banco, currency: MXN, units: millones,
+  projection_years: 5}
+market: {price: 120.0, price_date: '2026-12-28', shares_outstanding: 2800, book_equity: 230000}
+historical:
+  source: Datos ficticios para pruebas
+  years: [2021, 2022, 2023, 2024, 2025]
+  loans: [700000, 760000, 830000, 900000, 970000]
+  deposits: [750000, 800000, 860000, 930000, 1000000]
+  total_assets: [1500000, 1600000, 1720000, 1850000, 1980000]
+  earning_assets: [1380000, 1470000, 1580000, 1700000, 1820000]
+  equity: [170000, 180000, 195000, 210000, 225000]
+  net_interest_income: [75000, 90000, 100000, 108000, 113000]
+  fee_income: [15000, 16000, 17200, 18400, 19500]
+  other_income: [8000, 8500, 9000, 9500, 10000]
+  operating_expenses: [38000, 41000, 44000, 47000, 50000]
+  provisions: [12000, 14000, 16000, 17500, 19000]
+  net_income: [35000, 43000, 48000, 51000, 53000]
+  dps: [8, 10, 12, 13, 14]
+  shares: [2880, 2880, 2880, 2880, 2880]
+assumptions:
+  loan_growth: 0.08
+  deposit_growth: 0.07
+  nim: [0.062, 0.06, 0.059, 0.058, 0.058]
+  fee_growth: 0.07
+  other_income_growth: 0.04
+  cost_to_income: 0.36
+  cost_of_risk: 0.02
+  tax_rate: 0.27
+  payout_ratio: 0.5
+  rwa_density: 0.6
+valuation:
+  risk_free_usd: 0.045
+  mature_erp: 0.043
+  country_risk_premium: 0.027
+  inflation_mx: 0.035
+  inflation_us: 0.025
+  beta: 1.0
+  terminal_growth: 0.05
+  multiples: {pe_target: 9.0}
+  weights: {residual_income: 0.5, pbv: 0.3, pe: 0.2}

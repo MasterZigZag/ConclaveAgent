@@ -1,0 +1,47 @@
+# MODELO DE EJEMPLO (fibra): emisora FICTICIA con cifras inventadas, solo para mostrar el formato del
+# motor y probar la instalación. No es una emisora real ni una recomendación.
+#   python -m tools.modelo correr ejemplos/fibra/modelo.yaml
+# Los modelos reales se crean con `python -m tools.modelo nuevo <TICKER> --sector <sector> --tipo fibra`
+# y viven en research/cobertura/<sector>/<TICKER>/. El motor avisará que el precio es antiguo: es normal.
+meta: {ticker: FIBRADEMO, name: Fibra Demo (ficticia), sector: fibras, model_type: fibra, currency: USD, units: millones,
+  projection_years: 6}
+market: {price: 60.0, price_currency: MXN, price_date: '2026-12-28', shares_outstanding: 1000, net_debt: 1400}
+historical:
+  source: Datos ficticios para pruebas
+  years: [2021, 2022, 2023, 2024, 2025]
+  gla_m2: [3.5, 3.7, 3.9, 4.1, 4.3]
+  occupancy: [0.95, 0.96, 0.97, 0.97, 0.96]
+  total_revenue: [200, 225, 255, 285, 310]
+  noi: [170, 192, 218, 244, 266]
+  ebitda: [155, 176, 200, 225, 245]
+  net_interest_expense: [35, 38, 42, 46, 50]
+  maintenance_capex: [10, 11, 12, 13, 14]
+  distribution_per_cbfi: [0.1, 0.11, 0.13, 0.15, 0.16]
+  investment_properties: [2800, 3100, 3400, 3700, 4000]
+  cash: [80, 90, 100, 100, 120]
+  total_debt: [1100, 1200, 1300, 1450, 1550]
+  equity: [1850, 2050, 2280, 2420, 2650]
+  cbfis: [1000, 1000, 1000, 1000, 1000]
+assumptions:
+  gla_growth: 0.04
+  occupancy: 0.96
+  rent_growth: [0.05, 0.045, 0.04, 0.035, 0.03, 0.03]
+  noi_margin: 0.86
+  admin_pct_revenue: 0.07
+  cost_of_debt: 0.05
+  cash_yield: 0.03
+  maintenance_capex_pct_noi: 0.05
+  development_capex: 120
+  payout_affo: 0.9
+  debt_change: 60
+valuation:
+  risk_free_usd: 0.045
+  mature_erp: 0.043
+  country_risk_premium: 0.027
+  beta: 0.9
+  terminal_growth: 0.025
+  fx_spot: 18.5
+  fx_12m: 19.0
+  cap_rate: 0.075
+  affo_yield_target: 0.07
+  weights: {ddm: 0.4, nav: 0.4, affo_yield: 0.2}

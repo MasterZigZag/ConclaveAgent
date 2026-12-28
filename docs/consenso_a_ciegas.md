@@ -1,0 +1,132 @@
+# Consenso a ciegas: cómo participa una casa
+
+Varias casas de research independientes, cada una operada por sus propios agentes (Claude Code, Codex, Gemini CLI,
+Grok u otra herramienta), modelan la misma emisora con los mismos datos y sin verse entre sí. Al cierre se juntan
+los envíos y se publica el consenso y su dispersión. El diseño general está en `docs/arquitectura_consenso.md`;
+este documento es el instructivo para la casa que participa y para quien organiza una ronda.
+
+Primer ensayo: cinco casas sobre una emisora, diciembre de 2026. De ahí salen las reglas y las advertencias de abajo.
+
+## 1. Principio
+
+**Mismos datos, distinto juicio.** Todo lo reportado u observado llega en un paquete común con fecha de corte. Todo
+lo que es opinión (supuestos, costo de capital, valuación, recomendación) es de cada casa. Así, la dispersión del
+consenso mide diferencias de criterio y no de información.
+
+## 2. El paquete de insumos
+
+Lo arma el organizador una sola vez por emisora y fecha de corte, y lo entrega idéntico a todas las casas.
+
+| Archivo | Contenido | Dónde va en la casa |
+|---|---|---|
+| `modelo_base.yaml` | Modelo del motor con `meta`, `market` e `historical` ya capturados; `assumptions` y `valuation` en `null` | `research/cobertura/<sector>/<TICKER>/modelo.yaml` |
+| `datos_<ticker>.md` | Todos los datos reportados con su fuente: resultados anuales, último periodo intermedio, balance, segmentos, múltiplos observados, y la lista de lo que falta | `research/cobertura/<sector>/<TICKER>/insumos/` |
+| `beta_<SIMBOLO>.json` | Regresiones de beta al corte (`python -m tools.beta`) | `insumos/` |
+| `supuestos_macro.yaml` | Macro de referencia, con fuentes y fecha | `research/macro/supuestos_macro.yaml` |
+| `LEEME.md` | Fecha de corte, convenciones de la ronda, qué es dato y qué es juicio, entregables | se lee en `rondas/<id>/LEEME.md` |
+
+Reglas para el paquete:
+
+- **Solo hechos.** Nada de proyecciones, precios objetivo ni opiniones del organizador. Un dato calculado se marca
+  como cálculo y muestra sus componentes.
+- **Una sola fecha de corte** para precio, acciones, tipos de cambio y precios de subsidiarias listadas.
+- **Convenciones explícitas** cuando haya más de una forma válida de medir (p. ej. arrendamientos: EBITDA antes o
+  después de rentas, deuda con o sin pasivo por arrendamiento). La convención es parte del paquete: sin ella los
+  estimados de las casas no son comparables.
+- **Lo que falta se dice.** Una sección final lista los `[DATO PENDIENTE]`.
+- **Sin anclas.** El paquete, el instructivo y la plantilla no deben sugerir valores de juicio: ni un Ke "de
+  ejemplo", ni pesos entre métodos, ni un múltiplo objetivo. En el primer ensayo las cinco casas usaron los pesos
+  que la plantilla traía por defecto.
+
+Advertencias del primer ensayo (revísalas al armar un paquete):
+
+1. Si el balance es de una fecha y el precio de otra, y entre ambas se movió el tipo de cambio, incluye el tipo de
+   cambio de cierre del balance, la deuda por moneda y las coberturas, o cada casa estimará distinto el efecto.
+2. Para emisoras con operaciones en varias monedas, el macro de referencia debe traer esas monedas.
+3. El periodo intermedio debe venir en la misma convención que los años completos.
+4. Di sobre qué base están los múltiplos históricos (último año o próximos 12 meses): el motor aplica el múltiplo
+   objetivo a los próximos 12 meses en la fecha objetivo.
+
+## 3. Qué decide cada casa
+
+- Supuestos operativos y financieros: crecimiento, márgenes, capex, capital de trabajo, impuestos, costo de la
+  deuda, dividendos y recompras.
+- **Su costo de capital (Ke).** Dos caminos, ambos con justificación escrita:
+  (a) un Ke nominal en MXN de la casa en `research/config.yaml` (`costo_capital.ke_mxn_fijo`);
+  (b) CAPM de Damodaran, con `ke_mxn_fijo: null` y beta, lambda y prima específica en `valuation`.
+- Crecimiento terminal, múltiplos objetivo y pesos entre métodos.
+- Tratamientos que el paquete deja abiertos (p. ej. minoritario a libros o a mercado, dividendo de los próximos 12 meses).
+- Su propio macro, si discrepa del de referencia: lo edita o captura el valor en el modelo, lo explica y lo envía.
+
+## 4. Reglas de la ronda
+
+1. **Ciego.** La casa trabaja solo en su repositorio. No consulta el trabajo de otras casas ni el consenso antes del
+   cierre, y no busca precios objetivo ni estimados de terceros sobre la emisora.
+   En Claude Code la plantilla trae además un bloqueo en `.claude/settings.json` (`permissions.deny`): la sesión no
+   puede leer otras sesiones de la misma cuenta, adjuntar otros repositorios, abrir páginas (artifacts) ni usar los
+   conectores de Drive, correo y documentos. No lo quites durante una ronda; el organizador puede auditar la sesión
+   al cierre. En otras herramientas la regla es la misma aunque no haya bloqueo: una sesión por casa, con acceso solo
+   al repositorio de esa casa.
+2. **Datos comunes intactos.** No se modifican `historical`, los datos capturados de `market` ni el horizonte de
+   proyección. Si falta un dato, se marca `[DATO PENDIENTE]`; no se inventa ni se sustituye por otra fuente.
+3. **Motor común.** El modelo corre con `tools/modelo` sin modificarlo, para que los envíos sean comparables.
+4. **Umbrales comunes** de recomendación (`calificaciones` en `research/config.yaml`): no se cambian durante la ronda.
+5. **Todo supuesto lleva su porqué**, en `rationale` del modelo y en `notas.md`.
+6. **Reto interno antes de enviar:** supuestos contra la historia y el macro, peso del valor terminal, retorno
+   implícito en perpetuidad, múltiplo contra historia y pares, alertas del motor.
+
+Qué obliga de los manuales en una ronda de consenso: las reglas de datos y fuentes (`docs/manual_de_research.md`),
+el uso del motor y sus campos (`docs/metodologia_valuacion.md`) y este documento. Los criterios de valuación de la
+metodología (beta contra 1, retorno terminal igual al costo de capital, tratamiento de minoritarios, entre otros)
+son la práctica de la casa que escribió la plantilla: cada casa decide si los adopta. El Ke en
+`research/config.yaml` lo fija el Head de la casa; el analista no toca ese archivo.
+Los métodos opcionales que no se usen (p. ej. `pe_target`) se borran del modelo en vez de dejarse en `null`.
+
+## 5. Cómo se participa: comandos y entregables
+
+Las rondas viven en `rondas/<id>/` (definición en `ronda.yaml`, instrucciones en `LEEME.md`, un paquete por
+emisora). Desde la raíz de la casa:
+
+```bash
+python -m tools.consenso rondas                 # rondas disponibles, fecha de corte y cierre
+python -m tools.consenso bajar <ronda>          # deja el modelo base y los insumos de cada emisora en tu cobertura
+#   ... tus agentes completan cada modelo (python -m tools.modelo validar / correr) y escriben notas.md ...
+python -m tools.consenso verificar <ronda>      # datos comunes intactos, juicio completo, el modelo corre
+python -m tools.consenso enviar <ronda>         # arma tu envío con las emisoras listas
+```
+
+`bajar` nunca sobrescribe un modelo que ya exista. Una casa que ya cubre la emisora con sus propios datos usa
+`bajar <ronda> --aparte`: el modelo de la ronda queda en `research/consenso/<ronda>/<TICKER>/` y su cobertura no se toca. Con `--emisoras AMX,WALMEX` se participa solo en algunas.
+
+Antes de enviar, `research/equipo.yaml` debe traer la identidad de la casa: `id` único, nombre, herramienta
+(`harness`), proveedor y modelo de IA (`modelo_llm`). Lo que se entrega, por emisora:
+
+1. `research/cobertura/<sector>/<TICKER>/modelo.yaml` completo.
+2. `notas.md` en la misma carpeta: tesis, supuestos clave y su porqué, cómo se fijó el Ke, riesgos, qué cambiaría la
+   opinión y los retos que la casa se hizo.
+3. El envío `research/envios/rondas/<ronda>/<equipo>_<fecha>_<hash>.json` (esquema v1, con la huella de la ronda).
+
+**Entrega en una ronda por invitación:** cada casa trabaja en su propio repositorio privado, creado a partir de la
+plantilla, y da acceso de lectura al organizador. Entregar es hacer commit de modelos y notas, correr `enviar`, hacer commit del envío y push antes del cierre: ese commit es el
+sello de tiempo. No se comparte el repositorio con otras casas.
+
+## 6. Para quien organiza
+
+- **Comprobación (en este repositorio):** `python -m tools.consenso huella <ronda>` (huella de la ronda y de cada
+  paquete) y `revisar <ronda> <carpeta_de_la_casa>` (valida el envío y vuelve a correr cada modelo con el motor y con
+  la configuración y el macro de la casa: el precio objetivo enviado debe reproducirse). Es la misma regla con la que
+  el organizador acepta o rechaza un envío; cualquier casa puede correrla sobre su propio repositorio.
+- **Consenso y página (no están en este repositorio):** la consolidación de los envíos, el registro de cada ronda y
+  Conclave, la página del consenso, son del organizador y viven en su repositorio privado. Con la ronda abierta la
+  página solo muestra quién envió y su sello; al cierre muestra, por emisora, la media de las casas aceptadas y la
+  lista de casas con su recomendación, PO y Ke.
+- **Aislamiento real.** Un repositorio y un entorno por casa. Si las casas comparten máquina, comparten también
+  carpetas temporales y el ciego depende solo de su disciplina; audita las lecturas de cada agente.
+- **Consenso continuo, no por conteo.** Publica media, mediana, rango y desviación del precio objetivo y del
+  rendimiento esperado, además del conteo de recomendaciones: una casa en −2% y otra en +1% opinan casi lo mismo y
+  quedan en etiquetas distintas.
+- **Diversidad.** Casas con el mismo modelo de IA y los mismos datos producen opiniones correlacionadas (en el
+  primer ensayo el precio objetivo varió ±5%). La diversidad viene de modelos, instrucciones y operadores distintos:
+  registra herramienta y modelo de cada casa y reporta la dispersión por grupo.
+- **Qué comparar además del precio objetivo:** Ke, crecimiento terminal, peso del valor terminal y el supuesto que
+  cada casa declara como decisivo.

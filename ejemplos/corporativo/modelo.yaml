@@ -1,0 +1,48 @@
+# MODELO DE EJEMPLO (corporativo): emisora FICTICIA con cifras inventadas, solo para mostrar el formato del
+# motor y probar la instalación. No es una emisora real ni una recomendación.
+#   python -m tools.modelo correr ejemplos/corporativo/modelo.yaml
+# Los modelos reales se crean con `python -m tools.modelo nuevo <TICKER> --sector <sector> --tipo corporativo`
+# y viven en research/cobertura/<sector>/<TICKER>/. El motor avisará que el precio es antiguo: es normal.
+meta: {ticker: DEMO, name: Demo Corp (ficticia), sector: consumo, model_type: corporativo, currency: MXN, units: millones,
+  analyst: test, projection_years: 5}
+market: {price: 50.0, price_currency: MXN, price_date: '2026-12-28', shares_outstanding: 1000, net_debt: 9000, minority_interest: 500}
+historical:
+  source: Datos ficticios para pruebas
+  years: [2021, 2022, 2023, 2024, 2025]
+  revenue: [80000, 86000, 92000, 99000, 105000]
+  ebitda: [12000, 13000, 14000, 15200, 16300]
+  d_and_a: [3000, 3200, 3400, 3600, 3800]
+  net_interest_expense: [900, 950, 1000, 1000, 980]
+  tax: [2300, 2550, 2800, 3200, 3500]
+  minority_net_income: [100, 110, 120, 130, 140]
+  net_income: [5700, 6200, 6700, 7300, 7900]
+  dps: [2.5, 2.8, 3.0, 3.3, 3.6]
+  capex: [4000, 4300, 4600, 5000, 5200]
+  cash: [6000, 6500, 7000, 7500, 8000]
+  total_debt: [16000, 16500, 17000, 17000, 17000]
+  net_working_capital: [4000, 4300, 4600, 4950, 5250]
+  net_ppe: [40000, 41100, 42300, 43700, 45100]
+  minority_equity: [480, 490, 500, 510, 520]
+  equity: [30000, 31500, 33000, 35000, 37000]
+  shares: [1000, 1000, 1000, 1000, 1000]
+assumptions:
+  revenue_growth: [0.06, 0.06, 0.055, 0.05, 0.05]
+  ebitda_margin: 0.156
+  tax_rate: 0.3
+  payout_ratio: 0.45
+  cost_of_debt: 0.095
+  cash_yield: 0.065
+  minority_pct_net_income: 0.017
+  debt_change: [0, 0, -1000, -1000, 0]
+valuation:
+  risk_free_usd: 0.045
+  mature_erp: 0.043
+  country_risk_premium: 0.027
+  inflation_mx: 0.035
+  inflation_us: 0.025
+  beta: 0.8
+  cost_of_debt_pre_tax: 0.095
+  target_debt_to_capital: 0.25
+  terminal_growth: 0.04
+  multiples: {ev_ebitda_target: 8.0, pe_target: 15.0}
+  weights: {dcf: 0.6, ev_ebitda: 0.3, pe: 0.1}

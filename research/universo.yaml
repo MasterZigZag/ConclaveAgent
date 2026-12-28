@@ -1,0 +1,95 @@
+# Universo BMV y estado de cobertura. Lo mantiene el Head of Research.
+#
+# AVISO: lista inicial de la plantilla, SIN VALIDAR. Antes de iniciar cobertura de cualquier emisora, el
+# analista debe confirmar que siga listada, su serie y clave de pizarra, y cambios corporativos recientes
+# (escisiones, fusiones, deslistes, OPAs). Marcar `validada: true` al confirmarlo.
+#
+# prioridad: 1 (ola inicial) | 2 (siguiente) | 3 (posterior) — propuesta inicial, ajustable con docs/priorizacion.md
+# estado:    no_cubierta | en_proceso | en_revision | cubierta | suspendida
+# modelo:    corporativo | banco | fibra
+
+sectores:
+  consumo:
+    analista: analyst-consumo
+    emisoras:
+      - {ticker: WALMEX, nombre: Walmart de México, subsector: autoservicio, modelo: corporativo, prioridad: 1, estado: no_cubierta, validada: false}
+      - {ticker: FEMSA, nombre: Fomento Económico Mexicano, subsector: comercio/bebidas, modelo: corporativo, prioridad: 1, estado: no_cubierta, validada: false}
+      - {ticker: AC, nombre: Arca Continental, subsector: bebidas, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: KOF, nombre: Coca-Cola FEMSA, subsector: bebidas, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: BIMBO, nombre: Grupo Bimbo, subsector: alimentos, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: GRUMA, nombre: Gruma, subsector: alimentos, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: KIMBER, nombre: Kimberly-Clark de México, subsector: productos hogar, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: CHDRAUI, nombre: Grupo Comercial Chedraui, subsector: autoservicio, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: LIVEPOL, nombre: El Puerto de Liverpool, subsector: departamentales, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: TBBB, nombre: BBB Foods (Tiendas 3B), subsector: autoservicio/descuento, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: ALSEA, nombre: Alsea, subsector: restaurantes, modelo: corporativo, prioridad: 1, estado: no_cubierta, validada: false}
+      - {ticker: SORIANA, nombre: Organización Soriana, subsector: autoservicio, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: LACOMER, nombre: La Comer, subsector: autoservicio, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: CUERVO, nombre: Becle, subsector: bebidas alcohólicas, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: BACHOCO, nombre: Industrias Bachoco, subsector: alimentos, modelo: corporativo, prioridad: 3, estado: no_cubierta, validada: false}
+      - {ticker: HERDEZ, nombre: Grupo Herdez, subsector: alimentos, modelo: corporativo, prioridad: 3, estado: no_cubierta, validada: false}
+      - {ticker: LAB, nombre: Genomma Lab, subsector: salud/consumo, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: GPH, nombre: Grupo Palacio de Hierro, subsector: departamentales, modelo: corporativo, prioridad: 3, estado: no_cubierta, validada: false}
+      - {ticker: FRAGUA, nombre: Corporativo Fragua, subsector: farmacias, modelo: corporativo, prioridad: 3, estado: no_cubierta, validada: false}
+      - {ticker: SIGMAF, nombre: Sigma Foods, subsector: alimentos, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+
+  financiero:
+    analista: analyst-financiero
+    emisoras:
+      - {ticker: GFNORTE, nombre: Grupo Financiero Banorte, subsector: banca, modelo: banco, prioridad: 1, estado: no_cubierta, validada: false}
+      - {ticker: BBAJIO, nombre: Banco del Bajío, subsector: banca, modelo: banco, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: GFINBUR, nombre: Grupo Financiero Inbursa, subsector: banca/seguros, modelo: banco, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: RA, nombre: Regional, subsector: banca, modelo: banco, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: Q, nombre: Quálitas Controladora, subsector: seguros, modelo: banco, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: BOLSA, nombre: Bolsa Mexicana de Valores, subsector: infraestructura de mercado, modelo: corporativo, prioridad: 1, estado: no_cubierta, validada: false}
+      - {ticker: GENTERA, nombre: Gentera, subsector: microfinanzas, modelo: banco, prioridad: 1, estado: no_cubierta, validada: false}
+      - {ticker: ELEKTRA, nombre: Grupo Elektra, subsector: banca/comercio, modelo: corporativo, prioridad: 3, estado: no_cubierta, validada: false}
+
+  telecom_medios:
+    analista: analyst-telecom-medios
+    emisoras:
+      - {ticker: AMX, nombre: América Móvil, subsector: telecom, modelo: corporativo, prioridad: 1, estado: no_cubierta, validada: false}
+      - {ticker: TLEVISA, nombre: Grupo Televisa (serie CPO; fuera del IPC desde 21-sep-2026), subsector: cable/medios, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: MEGA, nombre: Megacable, subsector: cable, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: LASITE, nombre: Sitios Latinoamérica, subsector: torres, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+
+  materiales:
+    analista: analyst-materiales
+    emisoras:
+      - {ticker: GMEXICO, nombre: Grupo México, subsector: minería/transporte, modelo: corporativo, prioridad: 1, estado: no_cubierta, validada: false}
+      - {ticker: CEMEX, nombre: Cemex, subsector: cemento, modelo: corporativo, prioridad: 1, estado: no_cubierta, validada: false}
+      - {ticker: PEOLES, nombre: Industrias Peñoles (PE&OLES), subsector: minería, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: ORBIA, nombre: Orbia Advance, subsector: químicos, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: GCC, nombre: GCC, subsector: cemento, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: ALPEK, nombre: Alpek, subsector: petroquímica, modelo: corporativo, prioridad: 1, estado: no_cubierta, validada: false}
+      - {ticker: CMOCTEZ, nombre: Cementos Moctezuma, subsector: cemento, modelo: corporativo, prioridad: 3, estado: no_cubierta, validada: false}
+      - {ticker: SIMEC, nombre: Grupo Simec, subsector: acero, modelo: corporativo, prioridad: 3, estado: no_cubierta, validada: false}
+      - {ticker: ICH, nombre: Industrias CH, subsector: acero, modelo: corporativo, prioridad: 3, estado: no_cubierta, validada: false}
+
+  industriales:
+    analista: analyst-industriales
+    emisoras:
+      - {ticker: GAP, nombre: Grupo Aeroportuario del Pacífico, subsector: aeropuertos, modelo: corporativo, prioridad: 1, estado: no_cubierta, validada: false}
+      - {ticker: ASUR, nombre: Grupo Aeroportuario del Sureste, subsector: aeropuertos, modelo: corporativo, prioridad: 1, estado: no_cubierta, validada: false}
+      - {ticker: FIBRAGAP, nombre: 'FIBRA GAP (FGAP26, FIBRA E de GAP en BIVA; OPI 26-nov-2026)', subsector: aeropuertos/FIBRA E, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: OMA, nombre: Grupo Aeroportuario Centro Norte, subsector: aeropuertos, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: PINFRA, nombre: Promotora y Operadora de Infraestructura, subsector: concesiones, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: GCARSO, nombre: Grupo Carso, subsector: conglomerado, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: VOLAR, nombre: Volaris, subsector: aerolíneas, modelo: corporativo, prioridad: 1, estado: no_cubierta, validada: false}
+      - {ticker: TRAXION, nombre: Grupo Traxión, subsector: transporte/logística, modelo: corporativo, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: NEMAK, nombre: Nemak, subsector: autopartes, modelo: corporativo, prioridad: 3, estado: no_cubierta, validada: false}
+      - {ticker: KUO, nombre: Grupo KUO, subsector: conglomerado, modelo: corporativo, prioridad: 3, estado: no_cubierta, validada: false}
+      - {ticker: AGUA, nombre: Grupo Rotoplas, subsector: construcción/agua, modelo: corporativo, prioridad: 3, estado: no_cubierta, validada: false}
+
+  fibras:
+    analista: analyst-fibras
+    emisoras:
+      - {ticker: FUNO, nombre: Fibra Uno, subsector: diversificada, modelo: fibra, prioridad: 1, estado: no_cubierta, validada: false}
+      - {ticker: VESTA, nombre: Corporación Inmobiliaria Vesta, subsector: industrial (SAB), modelo: corporativo, prioridad: 1, estado: no_cubierta, validada: false}
+      - {ticker: FIBRAPL, nombre: Fibra Prologis, subsector: industrial, modelo: fibra, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: FIBRAMQ, nombre: Fibra Macquarie, subsector: industrial/comercial, modelo: fibra, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: DANHOS, nombre: Fibra Danhos, subsector: comercial/oficinas, modelo: fibra, prioridad: 1, estado: no_cubierta, validada: false}
+      - {ticker: FMTY, nombre: Fibra Monterrey, subsector: industrial/oficinas, modelo: fibra, prioridad: 2, estado: no_cubierta, validada: false}
+      - {ticker: FIHO, nombre: Fibra Hotel, subsector: hoteles, modelo: fibra, prioridad: 3, estado: no_cubierta, validada: false}
+      - {ticker: FINN, nombre: Fibra Inn, subsector: hoteles, modelo: fibra, prioridad: 3, estado: no_cubierta, validada: false}
+      - {ticker: FSHOP, nombre: Fibra Shop, subsector: comercial, modelo: fibra, prioridad: 3, estado: no_cubierta, validada: false}

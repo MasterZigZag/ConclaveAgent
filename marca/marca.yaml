@@ -1,0 +1,39 @@
+# MARCADOR DE LA PLANTILLA: pon aquí el nombre, el lema y los colores de tu casa (ver README).
+# Identidad de la casa. La mantiene el editor; cambios de marca los autoriza el usuario vía el Head.
+
+casa:
+  nombre: "Tu Casa Research"
+  nombre_corto: "Tu Casa"
+  lema: "Research de renta variable mexicana"
+  contacto: null            # correo o sitio para la portada (opcional)
+
+logo: marca/logo.svg        # SVG (preferido) o PNG; se incrusta en el encabezado
+
+pagina:
+  tamano: Letter            # Letter | A4
+  margen_mm: 16
+
+tipografia:
+  # Inter está instalada en el entorno; se declaran respaldos del sistema.
+  texto: "Inter, 'Segoe UI', Helvetica, Arial, sans-serif"
+  cifras_tabulares: true    # cifras alineadas en tablas
+
+colores:
+  # Marca (tinta de títulos, bandas y reglas)
+  primario: "#0e3d7e"       # azul marino (paso 700 de la rampa azul)
+  primario_claro: "#cce3fd" # fondos suaves de recuadros
+  tinta: "#191919"
+  tinta_secundaria: "#666666"
+  reglas: "#e7e7e7"
+  fondo_recuadro: "#f5f8fc"
+  # Datos (validados con el validador de paletas del skill dataviz)
+  serie_real: "#1757ac"     # barras de años reportados (ordinal, paso 600)
+  serie_estimada: "#84b9f3" # barras de años estimados (ordinal, paso 250)
+  serie_unica: "#257de0"    # gráficas de una sola serie
+  divergente_alto: "#257de0"   # sensibilidad: valor > precio
+  divergente_bajo: "#ec4647"   # sensibilidad: valor < precio
+  divergente_neutro: "#efefef"
+  # Recomendación (siempre acompañada de la etiqueta en texto)
+  compra: "#0aac23"
+  mantener: "#666666"
+  venta: "#dc3c3d"

@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+~$*.xlsx
+.DS_Store
+.claude/settings.local.json
+*_p1.png
+
+# Archivo de fotos derivado (se reconstruye desde research/envios/*.json)
+research/envios/fotos.sqlite
+
+# Copia de los PDFs publicados para el sitio (se regenera con `python -m tools.dashboard construir`)
+web/reportes/
+
+# Salidas de los modelos de ejemplo (se regeneran con `python -m tools.modelo correr`)
+ejemplos/*/output/

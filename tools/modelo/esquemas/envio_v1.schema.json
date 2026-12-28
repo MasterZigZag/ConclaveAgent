@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://arquimedes-research/esquemas/envio_v1.schema.json",
+  "title": "Envío de pronósticos de un equipo de research (v1)",
+  "description": "Paquete que un equipo de agentes entrega a la plataforma de consenso en una fecha de corte. Contiene solo la cobertura aprobada del equipo. Ver docs/arquitectura_consenso.md.",
+  "type": "object",
+  "required": ["schema_version", "id", "equipo", "corrida", "emisoras"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "id": {"type": "string", "pattern": "^[a-z0-9_-]+_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9a-f]{12}$",
+           "description": "<equipo>_<fecha_corte>_<hash de contenido>. Determinístico: el mismo contenido produce el mismo id."},
+    "equipo": {
+      "type": "object",
+      "required": ["id", "nombre", "harness", "proveedor_llm"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9_-]+$"},
+        "nombre": {"type": "string"},
+        "persona": {"type": ["string", "null"], "description": "Estilo de la casa (p. ej. value, growth, balanceada)"},
+        "operador": {"type": ["string", "null"]},
+        "harness": {"type": "string", "description": "Herramienta que corre a los agentes (claude-code, codex, gemini-cli, ...)"},
+        "proveedor_llm": {"type": "string"},
+        "modelo_llm": {"type": ["string", "null"], "description": "Modelo por defecto del equipo; lo declara el operador"},
+        "modelos_por_rol": {"type": "object", "additionalProperties": {"type": ["string", "null"]}}
+      }
+    },
+    "corrida": {
+      "type": "object",
+      "required": ["fecha_corte", "generado", "version_motor", "version_prompts"],
+      "additionalProperties": false,
+      "properties": {
+        "fecha_corte": {"type": "string", "format": "date"},
+        "generado": {"type": "string", "description": "Fecha y hora de generación del paquete (ISO 8601)"},
+        "commit": {"type": ["string", "null"]},
+        "version_motor": {"type": "string", "description": "sha256 (12) del código de tools/modelo"},
+        "version_prompts": {"type": "string", "description": "sha256 (12) de las instrucciones del equipo (agentes, manuales, CLAUDE.md/AGENTS.md)"},
+        "hash_macro": {"type": ["string", "null"]},
+        "hash_paquete_insumos": {"type": ["string", "null"], "description": "Identificador del paquete de datos común usado (null mientras no exista)"}
+      }
+    },
+    "macro": {"type": ["object", "null"], "description": "Supuestos macro del equipo tal como los usó (research/macro/supuestos_macro.yaml)"},
+    "vistas_sectoriales": {"type": ["object", "null"]},
+    "emisoras": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/emisora"}
+    },
+    "excluidas": {
+      "type": "array",
+      "description": "Emisoras con modelo pero sin cobertura aprobada; no forman parte del envío",
+      "items": {"type": "object", "required": ["ticker", "motivo"],
+                "properties": {"ticker": {"type": "string"}, "motivo": {"type": "string"}}}
+    }
+  },
+  "$defs": {
+    "numero_o_nulo": {"type": ["number", "null"]},
+    "emisora": {
+      "type": "object",
+      "required": ["ticker", "sector", "model_type", "currency", "price_currency", "units", "price", "price_date",
+                   "target_price", "target_date", "rating", "rating_score", "upside", "expected_total_return",
+                   "cost_of_equity", "terminal_growth", "target_by_method", "weights", "estimates", "last_update"],
+      "additionalProperties": false,
+      "properties": {
+        "ticker": {"type": "string"},
+        "serie": {"type": ["string", "null"]},
+        "isin": {"type": ["string", "null"], "pattern": "^[A-Z]{2}[A-Z0-9]{9}[0-9]$"},
+        "name": {"type": "string"},
+        "sector": {"type": "string"},
+        "subsector": {"type": ["string", "null"]},
+        "model_type": {"enum": ["corporativo", "banco", "fibra"]},
+        "analyst": {"type": ["string", "null"]},
+        "currency": {"type": "string", "description": "Moneda de los estados financieros y estimados"},
+        "price_currency": {"type": "string", "description": "Moneda del precio y del PO"},
+        "units": {"type": "string", "description": "Unidades de las cifras absolutas (p. ej. millones)"},
+        "last_update": {"type": "string", "format": "date"},
+        "price": {"type": "number", "exclusiveMinimum": 0},
+        "price_date": {"type": "string", "format": "date"},
+        "fair_value_today": {"$ref": "#/$defs/numero_o_nulo"},
+        "target_price": {"type": "number", "exclusiveMinimum": 0},
+        "target_date": {"type": "string", "format": "date"},
+        "rating": {"enum": ["COMPRA", "MANTENER", "VENTA"]},
+        "rating_score": {"enum": [1, 0, -1], "description": "COMPRA=1, MANTENER=0, VENTA=-1"},
+        "upside": {"type": "number"},
+        "dividend_yield_ntm": {"$ref": "#/$defs/numero_o_nulo"},
+        "expected_total_return": {"type": "number"},
+        "cost_of_equity": {"type": "number"},
+        "wacc": {"$ref": "#/$defs/numero_o_nulo"},
+        "terminal_growth": {"type": "number"},
+        "market_cap": {"$ref": "#/$defs/numero_o_nulo"},
+        "target_by_method": {"type": "object", "additionalProperties": {"type": "number"}},
+        "weights": {"type": "object", "additionalProperties": {"type": "number"}},
+        "multiples": {"type": "object", "additionalProperties": {"$ref": "#/$defs/numero_o_nulo"},
+                      "description": "Múltiplos y métricas de valuación (pe_ntm, ev_ebitda_ntm, pbv_current, p_ffo_ntm, ...)"},
+        "estimates": {
+          "type": "array",
+          "description": "Formato largo: una fila por año fiscal y métrica",
+          "items": {"type": "object", "required": ["fiscal_year", "metric", "value"], "additionalProperties": false,
+                    "properties": {"fiscal_year": {"type": "integer"}, "metric": {"type": "string"},
+                                   "value": {"type": "number"}}}
+        },
+        "warnings": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

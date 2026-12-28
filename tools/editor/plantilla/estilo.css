@@ -1,0 +1,73 @@
+/* Hoja de estilo de la casa: impresión (Letter/A4) y pantalla. Colores y tipografía vienen de marca/marca.yaml. */
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; padding: 0 16mm; font-family: var(--fuente); font-size: 9.6pt; line-height: 1.45;
+       color: var(--tinta); background: #ffffff;
+       font-feature-settings: "calt" 0; } /* Inter cambia «x» por «×» antes de un dígito (14.1x 2027E); el manual pide «x» */
+@media screen { body { max-width: 216mm; margin: 0 auto; padding: 8mm 16mm; } }
+
+/* Banda de encabezado */
+.banda { display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid var(--primario);
+         padding: 0 0 8px 0; margin-bottom: 10px; }
+.banda .logo svg { height: 34px; width: auto; display: block; }
+.banda-der { text-align: right; }
+.banda .tipo { font-weight: 700; color: var(--primario); font-size: 10pt; text-transform: uppercase; letter-spacing: .06em; }
+.banda .fecha { color: var(--tinta-2); font-size: 8.5pt; }
+
+/* Título */
+.titulo .emisora { color: var(--tinta-2); font-size: 9pt; font-weight: 600; text-transform: none; }
+.titulo h1 { font-size: 17pt; line-height: 1.2; color: var(--primario); margin: 4px 0 12px; font-weight: 700; }
+
+/* Recuadro de datos clave (flota a la derecha en la primera página) */
+.datos { float: right; width: 66mm; margin: 0 0 10px 14px; background: var(--fondo-recuadro);
+         border-top: 3px solid var(--primario); padding: 8px 10px 10px; font-size: 8.4pt; }
+.recom { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 8px; margin-bottom: 6px;
+         border-radius: 3px; color: #ffffff; }
+.recom-etq { font-size: 7.5pt; text-transform: uppercase; letter-spacing: .05em; }
+.recom-val { font-size: 12pt; font-weight: 800; letter-spacing: .04em; }
+.recom-compra { background: var(--compra); } .recom-mantener { background: var(--mantener); } .recom-venta { background: var(--venta); }
+.kv { width: 100%; border-collapse: collapse; }
+.kv th { text-align: left; font-weight: 400; color: var(--tinta-2); padding: 2.5px 0; }
+.kv td { text-align: right; font-variant-numeric: tabular-nums; padding: 2.5px 0 2.5px 6px; white-space: nowrap; }
+.kv tr + tr th, .kv tr + tr td { border-top: 1px solid var(--reglas); }
+.kv .fuerte th, .kv .fuerte td { font-weight: 700; color: var(--tinta); }
+.analista { margin-top: 8px; color: var(--tinta-2); font-size: 7.8pt; }
+
+/* Cuerpo */
+.cuerpo h2 { font-size: 11.5pt; color: var(--primario); margin: 16px 0 6px; padding-bottom: 3px;
+             border-bottom: 1px solid var(--reglas); break-after: avoid; }
+.cuerpo h3 { font-size: 10pt; margin: 12px 0 4px; color: var(--tinta); break-after: avoid; }
+.cuerpo p { margin: 0 0 7px; text-align: left; orphans: 3; widows: 3; }
+.cuerpo ul, .cuerpo ol { margin: 0 0 8px; padding-left: 16px; }
+.cuerpo li { margin-bottom: 3px; }
+.cuerpo strong { color: var(--tinta); }
+.cuerpo blockquote { margin: 8px 0; padding: 6px 10px; background: var(--fondo-recuadro); border-left: 3px solid var(--primario); }
+.cuerpo hr { border: 0; border-top: 1px solid var(--reglas); margin: 12px 0; }
+
+/* Tablas de datos */
+.cuerpo table { border-collapse: collapse; width: auto; min-width: 55%; max-width: 100%; margin: 6px 0 12px; font-size: 8.2pt; break-inside: avoid; }
+.cuerpo th, .cuerpo td { padding: 3px 6px; border-bottom: 1px solid var(--reglas); font-variant-numeric: tabular-nums; }
+.cuerpo thead th { color: var(--primario); font-weight: 700; border-bottom: 1.5px solid var(--primario); text-align: right; }
+.cuerpo thead th:first-child, .cuerpo td:first-child { text-align: left; }
+.cuerpo td { text-align: right; }
+.cuerpo td:first-child { color: var(--tinta); }
+.cuerpo td.txt, .cuerpo thead th.txt { text-align: left; }
+
+/* Figuras */
+.fig { margin: 8px 0 14px; break-inside: avoid; clear: right; }
+.fig svg { display: block; max-width: 100%; height: auto; }
+table.sens { width: auto; min-width: 70%; }
+table.sens caption { caption-side: top; text-align: left; font-size: 8pt; color: var(--tinta-2); margin-bottom: 4px; }
+table.sens th { color: var(--tinta-2); font-weight: 600; text-align: right; }
+table.sens td { text-align: center; border: 2px solid #ffffff; padding: 4px 8px; }
+table.sens td.na { color: var(--tinta-2); }
+
+/* Aviso legal */
+.aviso { clear: both; margin-top: 18px; padding-top: 8px; border-top: 1px solid var(--reglas); font-size: 7.4pt; color: var(--tinta-2); break-inside: avoid; }
+.aviso h3 { font-size: 8pt; color: var(--tinta); margin: 0 0 3px; text-transform: uppercase; letter-spacing: .05em; break-after: avoid; }
+.aviso p { margin: 0 0 4px; }
+.aviso .casa { margin-top: 6px; color: var(--primario); font-weight: 600; }
+
+/* Borrador */
+.marca-agua { position: fixed; top: 42%; left: 0; right: 0; text-align: center; font-size: 90pt; font-weight: 800;
+              color: rgba(220, 60, 61, 0.10); transform: rotate(-28deg); pointer-events: none; z-index: 0; }
