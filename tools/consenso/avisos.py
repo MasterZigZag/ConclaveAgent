@@ -18,7 +18,7 @@ from pathlib import Path
 
 import yaml
 
-from . import REPO_ROOT, ErrorConsenso, cargar_ronda, huella_ronda
+from . import REPO_ROOT, ErrorConsenso, cargar_ronda, huella_ronda, ruta_modelo
 
 URL = "https://github.com/MasterZigZag/conclave-public.git"
 RAMA, REF = "main", "refs/conclave/publico"
@@ -34,7 +34,8 @@ def _git(casa: Path, *args: str, timeout: int = 60) -> bytes:
     except (OSError, subprocess.TimeoutExpired) as e:
         raise ErrorConsenso(f"git no respondió: {e}") from e
     if r.returncode:
-        raise ErrorConsenso(r.stderr.decode("utf-8", "replace").strip().splitlines()[-1] if r.stderr.strip() else "git falló")
+        lineas = r.stderr.decode("utf-8", "replace").strip().splitlines()
+        raise ErrorConsenso(next((x for x in lineas if x.startswith("fatal:")), lineas[-1] if lineas else "git falló"))
     return r.stdout
 
 
@@ -45,6 +46,13 @@ def actualizar(casa: Path = REPO_ROOT, timeout: int = 60) -> None:
         _git(casa, "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", url, f"+refs/heads/{RAMA}:{REF}", timeout=timeout)
     except ErrorConsenso as e:
         raise ErrorConsenso(f"no se pudo leer el repositorio público de Conclave ({e})") from e
+
+
+def hay_copia(casa: Path = REPO_ROOT) -> bool:
+    try:
+        return bool(_git(casa, "rev-parse", "--verify", "--quiet", REF))
+    except ErrorConsenso:
+        return False
 
 
 def _limpio(v, largo: int) -> str:
@@ -75,8 +83,11 @@ def ruta_estado(casa: Path = REPO_ROOT) -> Path:
 
 def leer_estado(casa: Path = REPO_ROOT) -> dict:
     p = ruta_estado(casa)
-    d = (yaml.safe_load(p.read_text(encoding="utf-8")) or {}) if p.exists() else {}
-    return {"avisos_leidos": list(d.get("avisos_leidos") or []), "rondas": dict(d.get("rondas") or {})}
+    try:
+        d = (yaml.safe_load(p.read_text(encoding="utf-8")) or {}) if p.exists() else {}
+        return {"avisos_leidos": list(d.get("avisos_leidos") or []), "rondas": dict(d.get("rondas") or {})}
+    except (yaml.YAMLError, AttributeError, TypeError, ValueError) as e:
+        raise ErrorConsenso(f"{p.relative_to(casa)} no se puede leer: corrígelo o bórralo ({' '.join(str(e).split())[:200]})") from e
 
 
 def _guardar(casa: Path, d: dict) -> None:
@@ -109,9 +120,32 @@ def anotar(ronda_id: str, ticker: str, situacion: str, nota: str | None = None, 
     d["rondas"].setdefault(ronda_id, {})[ticker] = {"situacion": situacion, "fecha": dt.date.today().isoformat()} | (
         {"nota": _limpio(nota, 300)} if nota else {})
     _guardar(casa, d)
+    if situacion == "no_participa":
+        _quitar_base(ronda_id, ticker, casa)
+
+
+def _quitar_base(ronda_id: str, ticker: str, casa: Path) -> None:
+    """Quita el modelo base recién bajado de una emisora que la casa no cubrirá, solo si está intacto y no hay nada más."""
+    ronda = cargar_ronda(ronda_id, casa)
+    base = ronda["dir"] / ticker / "modelo_base.yaml"
+    ruta = ruta_modelo(casa, next(e for e in ronda["emisoras"] if e["ticker"] == ticker), ronda_id)
+    if base.exists() and ruta.exists() and ruta.read_bytes() == base.read_bytes() and [p for p in ruta.parent.rglob("*") if p.is_file()] == [ruta]:
+        shutil.rmtree(ruta.parent)
 
 
 # --------------------------------------------------------------------------- tomar una ronda
+
+def _sin_empezar(casa: Path, ronda_id: str) -> dict[str, Path]:
+    """Modelos de la casa idénticos al modelo base que ya tenía: bajados y sin tocar."""
+    if not (casa / "rondas" / ronda_id / "ronda.yaml").exists():
+        return {}
+    try:
+        ronda = cargar_ronda(ronda_id, casa)
+    except ErrorConsenso:             # la copia anterior está dañada: solo se reemplaza
+        return {}
+    rutas = {e["ticker"]: ruta_modelo(casa, e, ronda_id) for e in ronda["emisoras"]}
+    return {t: r for t, r in rutas.items() if (b := ronda["dir"] / t / "modelo_base.yaml").exists() and r.exists() and r.read_bytes() == b.read_bytes()}
+
 
 def traer(ronda_id: str, casa: Path = REPO_ROOT) -> str:
     """Copia `rondas/<id>/` del repositorio público a la casa, solo si su huella es la anunciada. Devuelve la huella."""
@@ -140,9 +174,17 @@ def traer(ronda_id: str, casa: Path = REPO_ROOT) -> str:
             raise ErrorConsenso(f"la huella de la ronda {ronda_id} ({huella}) no es la anunciada ({anunciadas[-1]}): no se copió nada")
         final = casa / "rondas" / ronda_id
         final.parent.mkdir(exist_ok=True)
+        intactos = _sin_empezar(casa, ronda_id)
         if final.exists():            # la definición es de Conclave: el trabajo de la casa nunca vive aquí
             shutil.rmtree(final)
         shutil.copytree(raiz / "rondas" / ronda_id, final)
+    for ticker, ruta in intactos.items():     # la ronda cambió y la casa no había empezado: recibe el modelo nuevo
+        if (final / ticker / "modelo_base.yaml").exists():
+            shutil.copy2(final / ticker / "modelo_base.yaml", ruta)
+            for p in (x for x in (final / ticker).iterdir() if x.is_file() and x.name != "modelo_base.yaml"):
+                (ruta.parent / "insumos").mkdir(exist_ok=True)
+                shutil.copy2(p, ruta.parent / "insumos" / p.name)
+    marcar_leidos([a["id"] for a in avisos(casa) if a["ronda"] == ronda_id], casa)
     return huella
 
 

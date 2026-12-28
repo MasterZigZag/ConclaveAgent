@@ -31,6 +31,7 @@ python -m tools.modelo montecarlo <ruta/modelo.yaml> [--simulaciones N]
 python -m tools.modelo correr-todo [--sin-montecarlo]
 python -m tools.modelo tablero
 python -m tools.modelo exportar [--fecha-corte AAAA-MM-DD]   # envío v1 a la plataforma de consenso
+python -m tools.consenso siguiente      # qué le toca hacer ahora a la casa en las rondas de Conclave
 python -m tools.consenso avisos | traer <ronda> | estado     # canal con Conclave (avisos y rondas del repositorio público)
 python -m tools.consenso rondas | bajar <ronda> | verificar <ronda> | enviar <ronda>   # ronda de consenso a ciegas (docs/consenso_a_ciegas.md)
 python -m tools.editor publicar <ruta/reporte.md> [--borrador] [--vista-previa]

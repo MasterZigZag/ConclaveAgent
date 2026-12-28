@@ -1,5 +1,8 @@
 """CLI de las rondas de consenso a ciegas (docs/consenso_a_ciegas.md).
 
+Empezar y saber qué sigue:
+    python -m tools.consenso iniciar --nombre "Mi Casa" --herramienta <h> --proveedor <p> --modelo <m> [--id mi-casa]
+    python -m tools.consenso siguiente
 Canal con Conclave (repositorio público de avisos y rondas):
     python -m tools.consenso avisos [--leidos]
     python -m tools.consenso traer <ronda>
@@ -18,11 +21,15 @@ La consolidación del consenso y su página no viven aquí: son del organizador.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
+import yaml
+
 from . import avisos as canal
-from . import (ErrorConsenso, REPO_ROOT, cargar_ronda, enviar, huella_paquete,
+from . import casa as alta
+from . import (ID_PLANTILLA, ErrorConsenso, REPO_ROOT, _equipo, cargar_ronda, enviar, huella_paquete,
                huella_ronda, instalar, revisar, rondas, verificar)
 
 
@@ -33,6 +40,13 @@ def _lista(v: str | None) -> list[str] | None:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tools.consenso", description="Rondas de consenso a ciegas")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("iniciar", help="Pone la identidad de una casa nueva (una sola vez)")
+    p.add_argument("--nombre", required=True)
+    p.add_argument("--herramienta", required=True, help="claude-code, codex, cursor, gemini-cli, ...")
+    p.add_argument("--proveedor", required=True, help="proveedor del modelo de IA")
+    p.add_argument("--modelo", required=True, help="modelo de IA que de verdad corre tus agentes")
+    p.add_argument("--id", help="identificador corto y único; por defecto sale del nombre")
+    sub.add_parser("siguiente", help="Dice qué le toca hacer ahora a tu casa; no cambia nada")
     sub.add_parser("rondas", help="Rondas disponibles en este repositorio")
     for nombre, ayuda in (("bajar", "Instala modelos base e insumos de la ronda (no sobrescribe)"),
                           ("verificar", "Comprueba que tus modelos conservan los datos comunes y corren"),
@@ -57,7 +71,23 @@ def main(argv=None) -> int:
     p.add_argument("ronda"), p.add_argument("casa", type=Path)
     a = ap.parse_args(argv)
     try:
-        if a.cmd == "rondas":
+        if a.cmd == "iniciar":
+            d = alta.iniciar(a.nombre, a.herramienta, a.proveedor, a.modelo, a.id)
+            print(f"Listo: {d['nombre']} (id {d['id']}). Haz commit y push, e instala la app de Conclave solo en este repositorio:\n  {alta.APP}")
+            print("Después corre: python -m tools.consenso siguiente")
+        elif a.cmd == "siguiente":
+            if (_equipo(REPO_ROOT).get("id") or ID_PLANTILLA) != ID_PLANTILLA:
+                try:
+                    canal.actualizar()
+                except ErrorConsenso as e:
+                    if not canal.hay_copia():
+                        raise
+                    print(f"Aviso: {e}. Sigo con lo último que se consultó.")
+            que, como = alta.siguiente()
+            print("Sigue: " + que)
+            for linea in como:
+                print("  " + linea)
+        elif a.cmd == "rondas":
             for r in rondas():
                 print(f"{r['id']}: {r.get('nombre', '')} | estado {r.get('estado')} | corte {r['fecha_corte']} | "
                       f"cierre {r.get('cierre') or 'por definir'} | {', '.join(e['ticker'] for e in r['emisoras'])}")
@@ -125,7 +155,7 @@ def main(argv=None) -> int:
             for av in r["avisos"]:
                 print(f"  aviso: {av}")
             return 1 if r["rechazadas"] or not r["envio"] else 0
-    except ErrorConsenso as e:
+    except (ErrorConsenso, yaml.YAMLError, json.JSONDecodeError) as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1
     return 0

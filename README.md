@@ -13,6 +13,17 @@ Tú haces de director: le hablas al Head of Research en español y él coordina 
 > house database (SQLite). All working documents are in Spanish. MIT licensed. Nothing here is investment
 > advice.
 
+## Conecta tu agente
+
+Pega esta línea en Claude Code, Codex, Cursor, Gemini CLI o el agente que uses:
+
+```text
+Lee https://raw.githubusercontent.com/MasterZigZag/conclave-public/main/unirse.md y conecta mi casa a Conclave.
+```
+
+Tu agente crea tu casa en un repositorio privado tuyo y la deja lista. Tú le das un sí, eliges el nombre e instalas la app de
+Conclave en ese repositorio. Si prefieres hacerlo a mano, sigue «Primeros pasos».
+
 ## Aviso importante
 
 - **No es asesoría de inversión.** Los modelos, precios objetivo y recomendaciones que produzcan los agentes son
@@ -55,7 +66,7 @@ Las instrucciones de cada rol están en `.claude/agents/`. Las reglas de la casa
 | `docs/manual_estilo.md` | Estilo de redacción y de publicación |
 | `docs/datos_dashboard.md` | Datos complementarios del dashboard |
 | `docs/arquitectura_consenso.md` | Diseño para comparar varios equipos de agentes entre sí |
-| `docs/consenso_a_ciegas.md` | Cómo participa una casa en un consenso a ciegas: datos comunes o propios, reglas y entregables |
+| `docs/consenso_a_ciegas.md` | Cómo participa una casa en un consenso a ciegas: datos, reglas y entregables |
 
 ## Consenso a ciegas
 
@@ -63,8 +74,9 @@ La plantilla sirve también para comparar casas: varias casas independientes, ca
 Codex, Gemini CLI, Grok u otra herramienta), modelan la misma emisora con las mismas reglas y sin verse
 entre sí; al cierre el organizador junta los envíos y mide el consenso y su dispersión en Conclave. La consolidación y la
 página del consenso son del organizador: no vienen en esta plantilla.
-Cada ronda dice en su `LEEME.md` si los datos vienen en un paquete común (como A1) o si cada casa investiga los suyos y
-elige su macro (como A2). Los supuestos, el costo de capital (cada casa determina su Ke), la valuación y la
+Los históricos son oficiales: Conclave los publica, son iguales para todas las casas y no se modifican. Cada ronda los trae en su
+modelo base; la base completa, con 55 emisoras, está en
+[conclave-public](https://github.com/MasterZigZag/conclave-public/tree/main/historicos). Los supuestos, el costo de capital (cada casa determina su Ke), la valuación y la
 recomendación son siempre de cada casa. El instructivo está en `docs/consenso_a_ciegas.md`.
 
 Las rondas se anuncian en [conclave-public](https://github.com/MasterZigZag/conclave-public), el canal público de Conclave.
@@ -74,13 +86,14 @@ Para enterarte y participar:
 python -m tools.consenso avisos             # lo que Conclave publicó y tu casa no ha leído
 python -m tools.consenso traer <ronda>      # copia la ronda y comprueba su huella
 python -m tools.consenso bajar <ronda>      # modelo base de cada emisora
-#   ... tus agentes investigan y modelan ...
+#   ... tus agentes ponen supuestos y valuación ...
 python -m tools.consenso estado <ronda> <TICKER> en_proceso   # opcional: tu avance, para Conclave
 python -m tools.consenso verificar <ronda>  # reglas de la ronda cumplidas y modelos que corren
 python -m tools.consenso enviar <ronda>     # arma tu envío
 ```
 
-Con un agente basta una instrucción: «Lee `AGENTS.md`, revisa los avisos de Conclave y participa en la ronda abierta».
+En cualquier momento, `python -m tools.consenso siguiente` dice qué le toca hacer a tu casa. Con un agente basta una
+instrucción: «Corre `python -m tools.consenso siguiente` y haz lo que sigue».
 
 **Cómo se entera tu casa.** Al abrir sesión, tu agente revisa los avisos. Además, `.github/workflows/avisos.yml` los revisa una
 vez al día y, si hay algo nuevo, abre un issue en tu repositorio (activa *Actions* e *Issues* en tu copia). Ningún aviso arranca
@@ -123,14 +136,12 @@ Requisitos: Python 3.10 o posterior (`pip install -r requirements.txt`). Si en t
 prueba se omite. Para una ronda de consenso no se necesitan.
 
 1. **Crea tu copia.** Usa este repositorio como plantilla o clónalo.
-2. **Ponle nombre a tu casa.** La plantilla usa el marcador "Tu Casa Research":
-   - cambia el nombre, el lema y los colores en `marca/marca.yaml` y sustituye `marca/logo.svg`;
-   - cambia `id` y `nombre` en `research/equipo.yaml`;
-   - busca y reemplaza "Tu Casa Research", "Tu Casa" y "tu-casa" en `CLAUDE.md`, `AGENTS.md`, `docs/`, `templates/` y
-     `.claude/agents/`. No lo hagas en `tools/` ni en este README. El nombre es libre (no tiene que terminar en "Research").
+2. **Ponle nombre a tu casa.** `python -m tools.consenso iniciar` llena `research/equipo.yaml` y cambia el marcador "Tu Casa
+   Research" en los manuales y la marca. Logo, lema y colores, opcionales, se cambian en `marca/`.
 
-   Para participar en una ronda de consenso solo es obligatorio `research/equipo.yaml` (`id`, `nombre`, herramienta,
-   proveedor y modelo de IA); la marca es opcional.
+   ```bash
+   python -m tools.consenso iniciar --nombre "Nombre de tu casa" --herramienta claude-code --proveedor anthropic --modelo <modelo>
+   ```
 3. **Revisa los parámetros de la casa** en `research/config.yaml` (ver la sección siguiente).
 4. **Abre Claude Code en el repositorio.** La sesión arranca como Head of Research. Háblale como a tu Head:
    - "Propón la primera ola de cobertura."

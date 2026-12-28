@@ -232,18 +232,24 @@ def verificar(ronda_id: str, casa: Path = REPO_ROOT, origen: Path = REPO_ROOT, e
                 out[t] = {"estado": "sin_modelo", "problemas": [], "resumen": None}
                 continue
             problemas, resumen = [], None
+            try:
+                modelo = core.load_yaml(ruta)
+                if not isinstance(modelo, dict) or any(not isinstance(modelo.get(k) or {}, dict) for k in ("meta", "market", "historical", "assumptions", "valuation")):
+                    raise ValueError("no tiene la estructura del modelo base")
+            except (yaml.YAMLError, ModelError, ValueError, UnicodeDecodeError) as e:
+                out[t] = {"estado": "con_problemas", "problemas": [f"modelo.yaml no se puede leer: {' '.join(str(e).split())[:300]}"], "resumen": None}
+                continue
             if not base_p.exists():
                 problemas.append("el paquete de la ronda no tiene modelo_base.yaml")
             else:
                 comparar = pendientes_propios if datos_propios(ronda) else diferencias_datos
-                problemas += comparar(core.load_yaml(base_p), core.load_yaml(ruta))
+                problemas += comparar(core.load_yaml(base_p), modelo)
             if datos_propios(ronda):
                 fuentes = ruta.parent / "fuentes.md"
                 if not fuentes.exists() or "http" not in fuentes.read_text(encoding="utf-8"):
                     problemas.append("falta fuentes.md con el documento y la dirección de donde sale cada cifra")
             if comunes and any(cfg["calificaciones"].get(k) != v for k, v in comunes.items()):
                 problemas.append("research/config.yaml: los umbrales de recomendación difieren de los comunes de la ronda")
-            modelo = core.load_yaml(ruta)
             try:
                 res = run_model(modelo)
                 resumen = res.summary

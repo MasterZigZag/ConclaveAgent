@@ -14,3 +14,8 @@ web/reportes/
 
 # Salidas de los modelos de ejemplo (se regeneran con `python -m tools.modelo correr`)
 ejemplos/*/output/
+
+# Entornos virtuales de Python
+.venv/
+venv/
+env/

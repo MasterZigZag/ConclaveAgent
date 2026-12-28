@@ -47,7 +47,18 @@ Advertencias del primer ensayo (revísalas al armar un paquete):
 4. Di sobre qué base están los múltiplos históricos (último año o próximos 12 meses): el motor aplica el múltiplo
    objetivo a los próximos 12 meses en la fecha objetivo.
 
+### Históricos oficiales
+
+Los históricos son de Conclave: una sola versión para todas las casas. La base vive en `conclave-public/historicos/`, y cada ronda
+trae en `modelo_base.yaml` las cifras que usa. Si crees que una está mal, no la cambies: abre un issue en `conclave-public` con la
+cifra, el año, el documento y la página, sin supuestos ni opiniones. Si procede, Conclave la corrige para todas y publica un aviso.
+
+Una ronda puede no traer `macro_referencia`: entonces cada casa elige su tipo de cambio, sus tasas y su inflación, con fuente y a la
+fecha de corte.
+
 ### Rondas de datos propios
+
+Es un modo opcional de la herramienta; A1 y A2 usan históricos oficiales.
 
 Si `ronda.yaml` dice `datos: propios`, no hay paquete de cifras: **cada casa investiga**. La ronda fija emisoras,
 fechas, precio al corte, umbrales, horizonte y **definiciones comunes** (en el encabezado de cada

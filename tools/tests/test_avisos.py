@@ -6,6 +6,7 @@ import yaml
 
 import tools.consenso as c
 from tools.consenso import avisos as canal
+from tools.consenso import casa as alta
 
 
 def _git(d, *a):
@@ -60,6 +61,25 @@ def test_traer_exige_la_huella_anunciada_y_no_toca_la_casa(mundo):
             canal.traer(malo, casa)
 
 
+def test_traer_un_cambio_renueva_solo_lo_que_no_se_ha_tocado(mundo):
+    pub, casa, aviso = mundo
+    canal.traer("T1", casa)
+    ronda = c.cargar_ronda("T1", casa)
+    c.instalar("T1", casa, casa)
+    em = ronda["emisoras"][0]
+    modelo = c.ruta_modelo(casa, em, "T1")
+    base = pub / "rondas" / "T1" / em["ticker"] / "modelo_base.yaml"
+    for marca, tocar in (("# uno\n", False), ("# dos\n", True)):
+        if tocar:
+            modelo.write_text(modelo.read_text(encoding="utf-8") + "# trabajo de la casa\n", encoding="utf-8")
+        antes = modelo.read_bytes()
+        base.write_text(marca + base.read_text(encoding="utf-8"), encoding="utf-8")
+        _publicar(pub, [aviso | {"huella": c.huella_ronda(c.cargar_ronda("T1", pub))}])
+        canal.actualizar(casa)
+        canal.traer("T1", casa)
+        assert modelo.read_bytes() == (antes if tocar else base.read_bytes())
+
+
 def test_traer_rechaza_enlaces_simbolicos(mundo):
     pub, casa, aviso = mundo
     (pub / "rondas" / "T1" / "enlace").symlink_to("/etc/passwd")
@@ -97,3 +117,85 @@ def test_issues_no_se_repiten(mundo, monkeypatch):
     real = subprocess.run
     monkeypatch.setattr(canal.subprocess, "run", run)
     assert canal.abrir_issues(casa) == ["[Conclave 1] Abre T1"] and canal.abrir_issues(casa) == []
+
+
+# --------------------------------------------------------------------------- alta de una casa y siguiente paso
+
+def _plantilla(casa):
+    (casa / "research").mkdir(exist_ok=True), (casa / "marca").mkdir(exist_ok=True)
+    (casa / "research" / "equipo.yaml").write_text("id: tu-casa  # cámbialo\nnombre: Tu Casa Research\nharness: x\nproveedor_llm: x\n"
+                                                   "# nota\nmodelo_llm: null\n", encoding="utf-8")
+    (casa / "marca" / "marca.yaml").write_text('casa: {nombre: "Tu Casa Research", nombre_corto: "Tu Casa"}\n', encoding="utf-8")
+
+
+def test_iniciar_pone_identidad_una_sola_vez(tmp_path):
+    _plantilla(tmp_path)
+    for malo in ("x", 'A" #', "Tu Casa Research", "<b>hola</b>"):
+        with pytest.raises(c.ErrorConsenso):
+            alta.iniciar(malo, "codex", "openai", "m-1", casa=tmp_path)
+    assert "tu-casa" in (tmp_path / "research" / "equipo.yaml").read_text(encoding="utf-8")
+    alta.iniciar("Hipócrates d'Asís 2", "codex", "openai", "m-1: # raro", casa=tmp_path)
+    e = yaml.safe_load((tmp_path / "research" / "equipo.yaml").read_text(encoding="utf-8"))
+    assert (e["id"], e["nombre"], e["modelo_llm"]) == ("hipocrates-d-asis-2", "Hipócrates d'Asís 2", "m-1: # raro")
+    assert yaml.safe_load((tmp_path / "marca" / "marca.yaml").read_text(encoding="utf-8"))["casa"]["nombre"] == "Hipócrates d'Asís 2"
+    with pytest.raises(c.ErrorConsenso, match="ya tiene identidad"):
+        alta.iniciar("Otra", "codex", "openai", "m", casa=tmp_path)
+
+
+def test_siguiente_recorre_la_ronda(mundo, monkeypatch):
+    pub, casa, aviso = mundo
+    _plantilla(casa)
+    assert "iniciar" in alta.siguiente(casa)[1][0]
+    alta.iniciar("Alfa", "codex", "openai", "m", casa=casa)
+    assert "traer T1" in alta.siguiente(casa)[1][0]
+    canal.traer("T1", casa)
+    ver = {"DEMO": {"estado": "sin_modelo", "problemas": [], "resumen": None}}
+    monkeypatch.setattr(alta, "verificar", lambda *a, **k: ver)
+    assert "bajar T1" in alta.siguiente(casa)[1][0]
+    ver["DEMO"] |= {"estado": "con_problemas", "problemas": [f"p{i}" for i in range(10)]}
+    que, como = alta.siguiente(casa)
+    assert "DEMO" in que and any("y 2 más" in x for x in como)
+    ver["DEMO"] |= {"estado": "ok", "problemas": [], "resumen": {"target_price": 10.0, "rating": "COMPRA"}}
+    assert "enviar T1" in alta.siguiente(casa)[1][0]
+    envio = {"corrida": {"hash_paquete_insumos": "T1:vieja"}, "emisoras": [{"ticker": "DEMO", "target_price": 10.0, "rating": "COMPRA"}]}
+    monkeypatch.setattr(alta, "ultimo_envio", lambda *a: (envio, None))
+    assert "cambió después" in alta.siguiente(casa)[0]
+    envio["corrida"]["hash_paquete_insumos"] = f"T1:{aviso['huella']}"
+    assert "falta subirlo" in alta.siguiente(casa)[0]
+    remoto = casa.parent / "remoto.git"                      # subir a otra rama no es entregar
+    _git(casa.parent, "init", "-q", "--bare", "-b", "main", str(remoto)), _git(casa, "remote", "add", "origin", str(remoto))
+    _git(casa, "commit", "-q", "--allow-empty", "-m", "0"), _git(casa, "push", "-q", "origin", "HEAD:main")
+    _git(casa, "checkout", "-qb", "trabajo"), _git(casa, "add", "-A"), _git(casa, "commit", "-qm", "1"), _git(casa, "push", "-qu", "origin", "trabajo")
+    assert "rama principal" in alta.siguiente(casa)[1][0]
+    _git(casa, "push", "-q", "origin", "HEAD:main")
+    assert "ya está en GitHub" in alta.siguiente(casa)[0]
+    canal.anotar("T1", "DEMO", "no_participa", None, casa)
+    assert "no participa" in alta.siguiente(casa)[0] and any("sigue contando" in x for x in alta.siguiente(casa)[1])
+    _publicar(pub, [aviso, aviso | {"id": 3, "ronda": "T0", "titulo": "Abre T0", "vigente_hasta": "2998-01-01"}])
+    canal.actualizar(casa)
+    que, como = alta.siguiente(casa)
+    assert "Abre T0" in que and "T1" in como[-1]                # con dos abiertas no se olvida ninguna
+    _publicar(pub, [aviso, {"id": 2, "tipo": "cierre", "ronda": "T1", "titulo": "Cierra T1"}])
+    canal.actualizar(casa)
+    assert "No hay rondas abiertas" in alta.siguiente(casa)[0]
+
+
+def test_archivos_rotos_dicen_que_corregir(mundo):
+    _, casa, _ = mundo
+    canal.traer("T1", casa)
+    assert canal.leer_estado(casa)["avisos_leidos"] == [1]                       # tomar la ronda es haber leído su aviso
+    m = casa / "research" / "cobertura" / "consumo" / "DEMO" / "modelo.yaml"
+    m.parent.mkdir(parents=True)
+    (casa / "research" / "config.yaml").write_text("calificaciones: {}\n", encoding="utf-8")
+    for roto in ("meta: [x", "- lista", "meta: [1]"):
+        m.write_text(roto, encoding="utf-8")
+        v = c.verificar("T1", casa, casa)["DEMO"]
+        assert v["estado"] == "con_problemas" and "no se puede leer" in v["problemas"][0]
+    canal.anotar("T1", "DEMO", "no_participa", None, casa)
+    assert m.exists()                                                            # solo se quita el modelo base intacto
+    m.write_bytes((casa / "rondas" / "T1" / "DEMO" / "modelo_base.yaml").read_bytes())
+    canal.anotar("T1", "DEMO", "no_participa", None, casa)
+    assert not m.exists()
+    canal.ruta_estado(casa).write_text("rondas: [a", encoding="utf-8")
+    with pytest.raises(c.ErrorConsenso, match="estado.yaml no se puede leer"):
+        canal.leer_estado(casa)
