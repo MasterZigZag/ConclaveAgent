@@ -55,28 +55,41 @@ Las instrucciones de cada rol están en `.claude/agents/`. Las reglas de la casa
 | `docs/manual_estilo.md` | Estilo de redacción y de publicación |
 | `docs/datos_dashboard.md` | Datos complementarios del dashboard |
 | `docs/arquitectura_consenso.md` | Diseño para comparar varios equipos de agentes entre sí |
-| `docs/consenso_a_ciegas.md` | Cómo participa una casa en un consenso a ciegas: paquete de datos común, reglas y entregables |
+| `docs/consenso_a_ciegas.md` | Cómo participa una casa en un consenso a ciegas: datos comunes o propios, reglas y entregables |
 
 ## Consenso a ciegas
 
 La plantilla sirve también para comparar casas: varias casas independientes, cada una con sus agentes (Claude Code,
-Codex, Gemini CLI, Grok u otra herramienta), modelan la misma emisora con el mismo paquete de datos y sin verse
+Codex, Gemini CLI, Grok u otra herramienta), modelan la misma emisora con las mismas reglas y sin verse
 entre sí; al cierre el organizador junta los envíos y mide el consenso y su dispersión en Conclave. La consolidación y la
 página del consenso son del organizador: no vienen en esta plantilla.
-Los datos son comunes; los supuestos, el costo de capital (cada casa determina su Ke), la valuación y la
-recomendación son de cada casa. El instructivo está en `docs/consenso_a_ciegas.md`.
+Cada ronda dice en su `LEEME.md` si los datos vienen en un paquete común (como A1) o si cada casa investiga los suyos y
+elige su macro (como A2). Los supuestos, el costo de capital (cada casa determina su Ke), la valuación y la
+recomendación son siempre de cada casa. El instructivo está en `docs/consenso_a_ciegas.md`.
 
 Para participar en una ronda (las rondas abiertas están en `rondas/`):
 
 ```bash
 python -m tools.consenso rondas             # rondas disponibles
-python -m tools.consenso bajar A1           # modelo base e insumos de cada emisora
-#   ... tus agentes modelan ...
-python -m tools.consenso verificar A1       # datos comunes intactos y modelos que corren
-python -m tools.consenso enviar A1          # arma tu envío
+python -m tools.consenso bajar <ronda>      # modelo base de cada emisora
+#   ... tus agentes investigan y modelan ...
+python -m tools.consenso verificar <ronda>  # reglas de la ronda cumplidas y modelos que corren
+python -m tools.consenso enviar <ronda>     # arma tu envío
 ```
 
-Con un agente basta una instrucción: «Lee `AGENTS.md` y `rondas/A1/LEEME.md` y participa en la ronda A1».
+Con un agente basta una instrucción: «Lee `AGENTS.md` y `rondas/<ronda>/LEEME.md` y participa en la ronda».
+
+**Si tu casa ya existe y sale una ronda nueva,** trae solo la ronda y su herramienta. Desde la raíz de tu repositorio, con
+todo guardado en un commit (ejemplo con A2):
+
+```bash
+git remote add conclave https://github.com/MasterZigZag/conclaveagent.git   # solo la primera vez
+git fetch conclave main
+git checkout conclave/main -- rondas/A2 tools/consenso tools/tests/test_consenso.py docs/consenso_a_ciegas.md
+python -m tools.consenso huella A2          # debe coincidir con la que anunció el organizador
+```
+
+Eso no toca `research/`. No hagas `git merge` de la plantilla: mezclaría sus archivos de ejemplo con los de tu casa.
 
 ## Requisitos
 
