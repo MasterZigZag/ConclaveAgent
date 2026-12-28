@@ -50,13 +50,15 @@ Advertencias del primer ensayo (revísalas al armar un paquete):
 ### Rondas de datos propios
 
 Si `ronda.yaml` dice `datos: propios`, no hay paquete de cifras: **cada casa investiga**. La ronda fija emisoras,
-fechas, precio al corte, macro de referencia, umbrales, horizonte y **definiciones comunes** (en el encabezado de cada
+fechas, precio al corte, umbrales, horizonte y **definiciones comunes** (en el encabezado de cada
 `modelo_base.yaml`). La casa busca los documentos de la emisora y captura `historical` y los campos de `market` en
 `null`. En estas rondas cambia lo siguiente respecto del resto de este documento:
 
 - Los últimos tres años de `historical` van completos (`dps` y `other_income` pueden quedar en `null`). Lo que no
   encuentres en los otros años se deja en `null` y se marca `[DATO PENDIENTE]`; nunca se rellena con estimados.
 - `fuentes.md` es obligatorio, junto a `notas.md`: documento, fecha, dirección, página y cifras tomadas de cada uno.
+- Si `ronda.yaml` no trae `macro_referencia`, no hay macro común: cada casa elige su tipo de cambio, sus tasas y su
+  inflación, con fuente y a la fecha de corte.
 - Usa documentos primarios (emisora, BMV, SEC) publicados hasta la fecha de corte.
 - El organizador compara los datos entre casas. Si uno se aparta, pedirá revisarlo contra tu fuente, sin decir qué
   pusieron las demás. Diferir no es motivo de rechazo: no tener fuente, sí.
