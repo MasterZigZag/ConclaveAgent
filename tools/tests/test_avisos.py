@@ -221,7 +221,7 @@ def test_turno_solo_trabaja_en_modo_automatico_y_reparte_el_trabajo(mundo, monke
     assert alta._cupo(casa, "T1", "2026-01-22", "2026-01-01") == 1
     assert alta._cupo(casa, "T1", "2026-01-22", "2026-01-19") == 3        # 2 días útiles para 5
     assert alta._cupo(casa, "T1", "2026-01-22", "2026-01-22") == 5
-    assert "Súbelos a la rama principal" in alta.turno(casa)[1][-1]
+    assert "que te dijo `apartar`" in alta.turno(casa)[1][-1]
     monkeypatch.setenv("CONCLAVE_ENTREGA", "1")                          # en GitHub Actions el agente no sube nada
     assert "No los subas" in alta.turno(casa)[1][-1]
     monkeypatch.setattr(alta, "_git", lambda *a: "" if "status" in a else None)
@@ -342,3 +342,29 @@ def test_integrar_solo_deja_pasar_el_trabajo_del_turno(tmp_path, rutas, entra):
 
 def test_integrar_revisa_lo_que_entra_aunque_la_historia_este_cruzada(tmp_path):
     assert _repo_de_entrega(tmp_path, ["research/a.md"], cruzada=True) == (False, 1)
+
+
+def test_apartar_deja_trabajar_a_una_sola_sesion(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    monkeypatch.delenv("CONCLAVE_ENTREGA", raising=False)
+    for k in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{k}_NAME", "x"), monkeypatch.setenv(f"GIT_{k}_EMAIL", "x@example.com")
+    remoto, uno = tmp_path / "r.git", tmp_path / "s0"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", remoto], check=True)
+    subprocess.run(["git", "clone", "-q", remoto, uno], check=True, capture_output=True)
+    _git(uno, "switch", "-qc", "main"), _git(uno, "commit", "-q", "--allow-empty", "-m", "alta"), _git(uno, "push", "-q", "origin", "main")
+    casas = [uno]
+    for i in range(1, 5):
+        casas.append(tmp_path / f"s{i}")
+        subprocess.run(["git", "clone", "-q", remoto, casas[-1]], check=True, capture_output=True)
+    _git(casas[1], "switch", "-qc", "claude/mi-sesion")
+    with ThreadPoolExecutor(4) as ex:                                   # cuatro sesiones que arrancan a la vez
+        r = list(ex.map(lambda d: alta.apartar(d, espera=2), casas[:4]))
+    assert sum(ok for ok, _ in r) == 1
+    gana = casas[[ok for ok, _ in r].index(True)]
+    assert alta.apartar(gana, espera=0)[0]                               # repetirlo en la misma sesión no la detiene
+    assert alta.apartar(casas[4], espera=0) == (False, r[[ok for ok, _ in r].index(False)][1])      # llega después: ocupado
+    _git(gana, "push", "-q", "origin", "HEAD:main")                      # al integrarse el turno queda libre
+    assert alta.apartar(casas[4], espera=0)[0]
+    monkeypatch.setattr(alta, "APARTADO_HORAS", 0)                       # una sesión que murió no bloquea para siempre
+    assert alta.apartar(gana, espera=0)[0]

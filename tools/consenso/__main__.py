@@ -50,6 +50,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("modo", help="Muestra o cambia si la casa trabaja sola en las rondas")
     p.add_argument("nuevo", nargs="?", choices=canal.MODOS)
     sub.add_parser("turno", help="Para la sesión programada: dice si hay trabajo y cuánto toca hoy; no cambia nada")
+    sub.add_parser("apartar", help="Antes de un turno: evita que dos sesiones trabajen lo mismo")
     sub.add_parser("siguiente", help="Dice qué le toca hacer ahora a tu casa; no cambia nada")
     sub.add_parser("rondas", help="Rondas disponibles en este repositorio")
     for nombre, ayuda in (("bajar", "Instala modelos base e insumos de la ronda (no sobrescribe)"),
@@ -87,12 +88,15 @@ def main(argv=None) -> int:
             print(f"Modo de trabajo: {canal.modo()}" + (" (haz commit y push a la rama principal)." if a.nuevo else "."))
             if a.nuevo == "automatico":
                 print("Falta que tu agente arranque solo, de UNA de estas formas (docs/consenso_a_ciegas.md, sección «Modo automático»):\n"
-                      "  - Claude Code: la persona guarda una vez la llave de su plan y lo arranca .github/workflows/turno.yml.\n"
-                      "  - Otra herramienta, o sin terminal: programa una sesión diaria.")
+                      "  - Claude Code: una tarea en la nube de Claude que arranca con los issues de Conclave.\n"
+                      "  - Claude Code en GitHub Actions: la persona guarda la llave de su plan (.github/workflows/turno.yml).\n"
+                      "  - Otra herramienta: programa una sesión diaria.")
         elif a.cmd == "turno":
             if canal.modo() == "automatico":     # aquí no se sigue con una copia vieja: sin avisos frescos no hay turno
                 canal.actualizar()
             print("\n".join(alta.turno()[1]))
+        elif a.cmd == "apartar":
+            print(alta.apartar()[1])
         elif a.cmd == "siguiente":
             if (_equipo(REPO_ROOT).get("id") or ID_PLANTILLA) != ID_PLANTILLA:
                 try:
