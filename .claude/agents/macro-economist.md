@@ -13,6 +13,8 @@ Lee al iniciar: `docs/manual_de_research.md`, `research/macro/supuestos_macro.ya
 
 ## Tu entregable principal: `research/macro/supuestos_macro.yaml`
 
+Si la casa cubre empresas de otro país, captura ahí también `mercados.<país>` y `divisas.<moneda>` («Otros mercados» en
+`docs/metodologia_valuacion.md`), con fuente y fecha.
 Es la **fuente única de verdad** que leen todos los modelos (tasa libre de riesgo, ERP, EMBI, USDMXN spot y a
 12 meses, crecimiento nominal de largo plazo) y que usan los analistas para sus supuestos. Reglas:
 - Respeta la estructura del archivo; completa todos los campos de `mercado`, `pronosticos` (año en curso + al

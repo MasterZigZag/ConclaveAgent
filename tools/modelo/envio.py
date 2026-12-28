@@ -17,7 +17,7 @@ from pathlib import Path
 
 import yaml
 
-from .core import REPO_ROOT
+from .core import REPO_ROOT, ModelError
 
 SCHEMA_PATH = Path(__file__).parent / "esquemas" / "envio_v1.schema.json"
 ENVIOS_DIR = REPO_ROOT / "research" / "envios"
@@ -83,6 +83,7 @@ def emisora_desde_resumen(r: dict, uni: dict | None = None) -> dict:
         "market_cap": r.get("market_cap"), "target_by_method": r.get("target_by_method", {}),
         "weights": r.get("weights", {}), "multiples": {k: r[k] for k in MULTIPLE_KEYS if k in r},
         "estimates": est, "warnings": list(r.get("warnings") or []),
+        **{k: r[k] for k in ("country", "fiscal_year_end_month") if r.get(k) is not None},   # solo si no es México / diciembre
     }
     return rec
 
@@ -228,6 +229,8 @@ def _universo_por_ticker(path: Path) -> dict:
     out = {}
     for sec in (data.get("sectores") or {}).values():
         for e in sec.get("emisoras") or []:
+            if e["ticker"] in out:
+                raise ModelError(f"universo.yaml: la clave {e['ticker']!r} está repetida; usa un sufijo para la de otro mercado (p. ej. GAP.US)")
             out[e["ticker"]] = e
     return out
 

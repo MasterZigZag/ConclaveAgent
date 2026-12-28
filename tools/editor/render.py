@@ -107,7 +107,7 @@ def _graficas(doc: Documento, marca: dict) -> dict[str, str]:
     if not r:
         return {}
     col = marca["colores"]
-    unidad = doc.meta.get("unidad") or ("CBFI" if r.get("model_type") == "fibra" else "acción")
+    unidad = doc.meta.get("unidad") or ("acción" if r.get("country") or r.get("model_type") != "fibra" else "CBFI")
     distrib = unidad not in ("acción", "CPO")  # CPO es acción: paga dividendo, no distribución
     aj = _ajuste_po(doc.meta, r)
     precio_ref = aj["precio"] if aj else r["price"]
@@ -118,6 +118,8 @@ def _graficas(doc: Documento, marca: dict) -> dict[str, str]:
     s = r.get("series")
     if s:
         (h1, l1, k1), (h2, l2, k2) = METRICAS.get(r.get("model_type"), METRICAS["corporativo"])
+        if r.get("country"):
+            l1 = l1.replace("CBFI", "título")
         v1 = s["sheets"].get(h1, {}).get(l1)
         v2 = s["sheets"].get(h2, {}).get(l2)
         unidad_est = r["currency"] if k1 == "ps" else f"{r['currency']} {r['units']}"
@@ -257,14 +259,14 @@ def construir_html(doc: Documento, borrador: bool) -> str:
         marca=marca, css=css, logo=logo, meta=doc.meta, r=doc.resumen, titulo=titulo or doc.path.stem,
         tipo=TIPOS.get(doc.meta.get("tipo"), str(doc.meta.get("tipo", "")).replace("_", " ").capitalize()),
         cuerpo=cuerpo_html, aviso=markdown.markdown(aviso), borrador=borrador,
-        distribucion=(doc.meta.get("unidad") or ("CBFI" if (doc.resumen or {}).get("model_type") == "fibra" else "acción")) not in ("acción", "CPO"),
+        distribucion=(doc.meta.get("unidad") or ("CBFI" if (doc.resumen or {}).get("model_type") == "fibra" and not (doc.resumen or {}).get("country") else "acción")) not in ("acción", "CPO"),
         fecha=_fecha_larga(doc.meta.get("fecha")), firma=_firma(doc.meta, marca), ajuste=_ajuste_po(doc.meta, doc.resumen),
         usd=_usd(doc.meta, doc.resumen))
 
 
 SECTORES_FIRMA = {"consumo": "Consumo", "financiero": "Financiero", "telecom-medios": "Telecom y Medios",
                   "materiales": "Materiales", "industriales": "Industriales e Infraestructura",
-                  "fibras": "FIBRAs y Bienes Raíces", "macro-economist": "Economía", "strategist": "Estrategia"}
+                  "fibras": "FIBRAs y Bienes Raíces", "general": "Sectorial", "macro-economist": "Economía", "strategist": "Estrategia"}
 
 
 def _firma(meta: dict, marca: dict) -> str:

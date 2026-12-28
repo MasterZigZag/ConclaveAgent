@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sys
 import time
@@ -28,7 +29,8 @@ from .salidas import write_outputs
 
 COVERAGE = REPO_ROOT / "research" / "cobertura"
 TEMPLATES = Path(__file__).parent / "plantillas"
-SECTORES = ["consumo", "financiero", "telecom_medios", "materiales", "industriales", "fibras"]
+SECTORES = ["consumo", "financiero", "telecom_medios", "materiales", "industriales", "fibras",
+            "tecnologia", "salud", "energia", "servicios_publicos"]   # los cuatro últimos los cubre analyst-general
 
 
 def cmd_correr(path: Path, quiet: bool = False, montecarlo: bool = True) -> int:
@@ -181,6 +183,7 @@ def cmd_tablero() -> int:
     out_json = REPO_ROOT / "research" / "tablero.json"
     out_json.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
     pct = fmt_pct  # noqa: E731
+    mon = lambda r: "" if r.get("price_currency", "MXN") == "MXN" else r["price_currency"] + " "  # noqa: E731
     mx = lambda v: "-" if v is None else f"{v:.1f}x"  # noqa: E731
     lines = ["# Tablero de cobertura", "",
              "*Generado con `python -m tools.modelo tablero` a partir de `output/resumen.json` de cada emisora.*", "",
@@ -195,7 +198,8 @@ def cmd_tablero() -> int:
         trs = sorted(r["expected_total_return"] for r in rs)
         med = trs[len(trs) // 2] if len(trs) % 2 else (trs[len(trs) // 2 - 1] + trs[len(trs) // 2]) / 2
         caps = [r.get("market_cap") or 0 for r in rs]
-        wavg = sum(r["expected_total_return"] * c for r, c in zip(rs, caps)) / sum(caps) if sum(caps) else None
+        una = len({r.get("price_currency", "MXN") for r in rs}) == 1   # valores de mercado en monedas distintas no se suman
+        wavg = sum(r["expected_total_return"] * c for r, c in zip(rs, caps)) / sum(caps) if sum(caps) and una else None
         cnt = lambda k: sum(1 for r in rs if r["rating"] == k)  # noqa: E731
         lines.append(f"| {sec} | {len(rs)} | {cnt('COMPRA')} | {cnt('MANTENER')} | {cnt('VENTA')} | {pct(med)} | {pct(wavg)} |")
     lines += ["", "## Detalle por emisora", "",
@@ -206,7 +210,7 @@ def cmd_tablero() -> int:
         edad = (_dt.date.today() - _dt.date.fromisoformat(str(r["price_date"]))).days
         n_alertas = len(r.get("warnings", [])) + (1 if edad > dias_max else 0)
         alerta_txt = f"{n_alertas}" + (f" (precio de {edad} días)" if edad > dias_max else "")
-        lines.append(f"| {r.get('sector')} | {r['ticker']} | {cob} | {r['rating']} | {r['price']:,.2f} | {r['target_price']:,.2f} | "
+        lines.append(f"| {r.get('sector')} | {r['ticker']} | {cob} | {r['rating']} | {mon(r)}{r['price']:,.2f} | {mon(r)}{r['target_price']:,.2f} | "
                      f"{pct(r['upside'])} | {pct(r.get('dividend_yield_ntm'))} | {pct(r['expected_total_return'])} | "
                      f"{mx(r.get('pe_ntm') or r.get('p_ffo_ntm'))} | {mx(r.get('ev_ebitda_ntm'))} | {r['price_date']} | "
                      f"{alerta_txt} |")
@@ -215,7 +219,8 @@ def cmd_tablero() -> int:
     return 0
 
 
-def cmd_nuevo(ticker: str, sector: str, tipo: str) -> int:
+def cmd_nuevo(ticker: str, sector: str, tipo: str, pais: str | None = None, moneda: str = "MXN", moneda_precio: str | None = None,
+              cierre: int = 12) -> int:
     if sector not in SECTORES:
         print(f"Sector inválido '{sector}'. Opciones: {', '.join(SECTORES)}")
         return 1
@@ -223,12 +228,34 @@ def cmd_nuevo(ticker: str, sector: str, tipo: str) -> int:
     if not tpl.exists():
         print(f"Tipo inválido '{tipo}'. Opciones: corporativo, banco, fibra")
         return 1
+    from .core import mes_cierre, pais_de
+    try:
+        pais = pais_de({"country": pais, "currency": moneda}, {"price_currency": moneda_precio or moneda})
+        mes_cierre({"fiscal_year_end_month": cierre})
+    except ModelError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 1
+    uni = REPO_ROOT / "research" / "universo.yaml"
+    en = {s: [e.get("ticker") for e in (b or {}).get("emisoras") or []] for s, b in ((load_yaml(uni) if uni.exists() else {}).get("sectores") or {}).items()}
+    choca = [s for s, ts in en.items() if s != sector and ticker.upper() in ts] + [
+        p.parent.name for p in COVERAGE.glob(f"*/{ticker.upper()}") if p.parent.name != sector]
+    if choca or (pais != "MX" and any(ticker.upper() in ts for ts in en.values()) and not ticker.upper().endswith("." + pais)):
+        print(f"ERROR: la clave {ticker.upper()} ya existe en el universo o la cobertura ({', '.join(choca) or sector}). Si es otra empresa, "
+              f"usa un sufijo: {ticker.upper()}.{pais}", file=sys.stderr)
+        return 1
     d = COVERAGE / sector / ticker.upper()
     if (d / "modelo.yaml").exists():
         print(f"Ya existe {d.relative_to(REPO_ROOT)}/modelo.yaml; no se sobrescribe")
         return 1
     (d / "reportes").mkdir(parents=True, exist_ok=True)
     text = tpl.read_text(encoding="utf-8").replace("__TICKER__", ticker.upper()).replace("__SECTOR__", sector)
+    if (pais, moneda, moneda_precio or moneda, cierre) != ("MX", "MXN", "MXN", 12):
+        extra = f'  country: "{pais}"\n' + (f"  fiscal_year_end_month: {cierre}\n" if cierre != 12 else "")
+        if pais != "MX":
+            text = re.sub(r"(?m)^(  marginal_tax_rate:) 0\.30", r"\1 null", text)
+        text = re.sub(r"(?m)^(  currency:) MXN\b", rf"\1 {moneda}", text, count=1)
+        text = re.sub(r"(?m)^(  price_currency:) MXN\b", rf"\1 {moneda_precio or moneda}", text, count=1)
+        text = re.sub(r"(?m)^(  units: )", lambda m: extra + m.group(1), text, count=1)
     (d / "modelo.yaml").write_text(text, encoding="utf-8")
     for name in ("notas.md", "fuentes.md"):
         src = REPO_ROOT / "templates" / f"emisora_{name}"
@@ -284,6 +311,10 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("ticker")
     sp.add_argument("--sector", required=True, choices=SECTORES)
     sp.add_argument("--tipo", required=True, choices=["corporativo", "banco", "fibra"])
+    sp.add_argument("--pais", default=None, help="país de riesgo, ISO de dos letras (US, BR, ES...); obligatorio si no es en pesos ni USD con precio en MXN")
+    sp.add_argument("--moneda", default="MXN", help="moneda de los estados financieros")
+    sp.add_argument("--moneda-precio", default=None, help="moneda del precio; por omisión, la de los estados financieros")
+    sp.add_argument("--cierre-fiscal", type=int, default=12, help="mes en que cierra el año fiscal (1 a 12)")
     sp = sub.add_parser("exportar", help="Paquete de envío v1 con la cobertura aprobada + foto con fecha")
     sp.add_argument("--fecha-corte", default=None)
     sp = sub.add_parser("fotos", help="Reconstruye research/envios/fotos.sqlite desde los JSON")
@@ -309,7 +340,7 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_exportar(a.fecha_corte)
     if a.cmd == "fotos":
         return cmd_fotos()
-    return cmd_nuevo(a.ticker, a.sector, a.tipo)
+    return cmd_nuevo(a.ticker, a.sector, a.tipo, a.pais, a.moneda, a.moneda_precio, a.cierre_fiscal)
 
 
 if __name__ == "__main__":

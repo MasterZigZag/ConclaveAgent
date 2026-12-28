@@ -50,6 +50,7 @@ Conclave en ese repositorio. Si prefieres hacerlo a mano, sigue «Primeros pasos
 | `analyst-materiales` | Minería, cemento, químicos, acero |
 | `analyst-industriales` | Aeropuertos, concesiones, transporte, conglomerados |
 | `analyst-fibras` | FIBRAs y bienes raíces |
+| `analyst-general` | Tecnología, salud, energía y servicios públicos |
 | `editor` | Versión publicable (PDF/HTML) con la identidad de la casa |
 
 Flujo de trabajo: **macro → analistas (modelos y reportes) → revisión y aprobación del Head → editor (PDF) →
@@ -70,18 +71,15 @@ Las instrucciones de cada rol están en `.claude/agents/`. Las reglas de la casa
 
 ## Qué empresas puede cubrir
 
-La lista la pone Conclave en cada ronda. Los roles, el proceso y los modelos sirven para una empresa de cualquier país, pero el motor
-todavía está calibrado para México:
+La lista la pone Conclave en cada ronda; hoy son emisoras de la BMV. El motor admite empresas de otros países:
 
-| Pieza | Hoy | Para otros mercados |
-|---|---|---|
-| Moneda del modelo | MXN o USD | Otras monedas, todavía no |
-| Moneda del precio | La del modelo, o MXN con un modelo en USD | Otras conversiones, todavía no |
-| Costo de capital | Riesgo país e inflación de México, y Ke de la casa en MXN | Falta que dependan del país de la empresa |
-| Beta e índice | Contra el IPC de la BMV | Falta elegir el índice de cada mercado |
-| Año fiscal | Calendario (cierre en diciembre) | Otros cierres, todavía no |
+- **País, moneda y año fiscal** se declaran en el modelo. Sin declararlos, el motor supone lo de siempre: México y cierre en diciembre.
+- **Riesgo país, inflación, tipo de cambio e índice** de cada mercado los captura el macroeconomista de tu casa, con fuente. El motor
+  no los inventa: si falta uno, avisa o se detiene, y dice cuál.
+- **Sectores:** los seis originales, más tecnología, salud, energía y servicios públicos (`analyst-general`).
 
-Mientras tanto, las rondas solo incluyen empresas que el motor admite.
+Cómo se usa: «Otros mercados» en `docs/metodologia_valuacion.md`. Lo que todavía no cubre: modelos propios para aseguradoras, petroleras o
+mineras por reservas, y farmacéuticas por fármaco (se usa el corporativo), y una estrategia de portafolio con varios mercados a la vez.
 
 ## Consenso a ciegas
 

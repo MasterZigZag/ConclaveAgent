@@ -50,8 +50,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--precio", type=float, required=True, help="precio actual de la acción")
     r.add_argument("--fecha-precio", help="AAAA-MM-DD del precio (por omisión, la del reporte)")
     r.add_argument("--foto", help="AAAA-MM-DD de la foto de estimados (por omisión, la última anterior al reporte)")
-    r.add_argument("--ipc-desde", type=float, help="IPC en la fecha del último cambio de recomendación")
-    r.add_argument("--ipc-hoy", type=float, help="IPC en la fecha del precio actual")
+    r.add_argument("--ipc-desde", "--indice-desde", type=float, help="índice de su mercado (IPC en México) en la fecha del último cambio de recomendación")
+    r.add_argument("--ipc-hoy", "--indice-hoy", type=float, help="índice de su mercado (IPC en México) en la fecha del precio actual")
     sub.add_parser("calendario", help="alertas del calendario de resultados")
     a = ap.parse_args(argv)
     if a.cmd == "revision":

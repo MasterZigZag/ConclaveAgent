@@ -157,6 +157,7 @@ def markdown(r: dict) -> str:
             L.append(f"| {f['etiqueta']} | {_n(f['real'])} | {_n(f['estimado'])} | "
                      f"{_p(f['varianza']) if f['varianza'] is not None else 'n.s.'} | {_p(f['umbral'], 0, False)} | "
                      f"{'**sí**' if f['relevante'] else 'no'} |")
+    ind = "IPC" if r["moneda_precio"] == "MXN" else "índice"
     c = r["cambio"]
     desde = ("inicio de cobertura" if c and c["es_inicio"] else
              f"cambio de {c['recomendacion_previa']} a {c['recomendacion']}") if c else "sin historial"
@@ -165,8 +166,8 @@ def markdown(r: dict) -> str:
           f"| Último cambio de recomendación | {desde}, {c['fecha'] if c else '—'}, precio {r['moneda_precio']} {_n(c['precio'] if c else None, 2)} |",
           f"| Precio actual ({r['fecha_precio']}) | {r['moneda_precio']} {_n(r['precio'], 2)} |",
           f"| Variación desde el último cambio | {_p(r['desde_cambio'])} |",
-          f"| IPC en el mismo periodo | {_p(r['ipc']) if r['ipc'] is not None else '[DATO PENDIENTE]'} |",
-          f"| Relativo al IPC | {_p(r['relativo_ipc']) if r['relativo_ipc'] is not None else '[DATO PENDIENTE]'} |",
+          f"| {ind} en el mismo periodo | {_p(r['ipc']) if r['ipc'] is not None else '[DATO PENDIENTE]'} |",
+          f"| Relativo al {ind} | {_p(r['relativo_ipc']) if r['relativo_ipc'] is not None else '[DATO PENDIENTE]'} |",
           f"| RTE al precio actual (PO vigente + dividendo NTM {_p(r['rend_dividendo_ntm'], 1, False)}) | {_p(r['rte_precio_actual'])} |",
           f"| Recomendación mecánica al precio actual | {r['recomendacion_mecanica']} |", "",
           ("**Decisión obligatoria documentada:** hay varianzas relevantes o la recomendación mecánica difiere de la "
@@ -219,7 +220,14 @@ def alertas_calendario(hoy: dt.date | None = None) -> list[str]:
         cierre = dt.date.fromisoformat(str(b["cierre"])) if b.get("cierre") else None
         if not pend:
             continue
-        if cierre and hoy >= cierre - dt.timedelta(days=21) and not b.get("foto_previa"):
+        for tk, x in em.items():      # año fiscal distinto: trae su propio cierre y su propia foto
+            x = x or {}
+            if x.get("cierre") and x.get("estado") != "revisado" and not x.get("foto_previa") \
+                    and hoy >= dt.date.fromisoformat(str(x["cierre"])) - dt.timedelta(days=21):
+                out.append(f"- **{per} de {tk}: falta congelar sus estimados** (cierra el {x['cierre']}; anota `foto_previa` en su renglón de "
+                           "research/calendario_resultados.yaml).")
+        comunes = [x for x in em.values() if not (x or {}).get("cierre") and (x or {}).get("estado") != "revisado"]
+        if comunes and cierre and hoy >= cierre - dt.timedelta(days=21) and not b.get("foto_previa"):
             out.append(f"- **{per}: falta congelar los estimados** antes del primer reporte "
                        f"(`python -m tools.dashboard foto --motivo \"Estimados previos a resultados {per}\"` y anota "
                        "`foto_previa` en research/calendario_resultados.yaml).")

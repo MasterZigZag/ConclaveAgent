@@ -1,6 +1,7 @@
 """Beta de regresión de la casa (regla aprobada por el usuario el 2026-11-29; índice ajustado el mismo día).
 
     python -m tools.beta WALMEX.MX [--guardar research/cobertura/consumo/WALMEX/fuentes]
+    python -m tools.beta SAP.DE --pais DE        # otro mercado: índice de `mercados.DE.indice` en el macro, o --indice ^GDAXI
 
 Método (replica el de Damodaran para sus betas por empresa):
 - Regresiones MCO de rendimientos semanales (Yahoo Finance, precios ajustados) contra el **índice local (IPC, ^MXX)**,
@@ -18,6 +19,8 @@ Método (replica el de Damodaran para sus betas por empresa):
 - **Excepciones del usuario** (`beta_excepciones` en `research/config.yaml`): se reporta la beta de la
   regla y se aplica la de la excepción (`beta_regla` queda con la de la excepción; la de la regla va en
   `beta_regla_sin_excepcion`).
+- **Otros mercados:** mismo método contra el índice local de la acción, en la moneda en que ambos cotizan. La referencia contra EEM solo se
+  calcula para México.
 La beta de regresión se compara siempre con la beta sectorial de Damodaran (betaemerg/betaGlobal); diferencias
 grandes se explican en `notas.md` (liquidez, R² bajo, cambios de negocio).
 """
@@ -31,6 +34,7 @@ import sys
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 
 
@@ -49,17 +53,25 @@ def _agente_de_la_casa() -> str:
 UA = {"User-Agent": _agente_de_la_casa()}
 
 
+MONEDAS: dict[str, str | None] = {}     # símbolo -> moneda en que cotiza, según Yahoo
+
+
 def serie_semanal(simbolo: str, anos: int) -> dict[tuple[int, int], float]:
     url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(simbolo)}"
            f"?range={anos}y&interval=1wk")
     with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
         d = json.load(r)["chart"]["result"][0]
+    MONEDAS[simbolo] = (d.get("meta") or {}).get("currency")
+    try:        # la semana se cuenta con la hora de su bolsa: el lunes de Fráncfort todavía es domingo en UTC
+        zona = ZoneInfo(d["meta"]["exchangeTimezoneName"])
+    except Exception:
+        zona = dt.timezone.utc
     ind = d["indicators"]
     precios = (ind.get("adjclose") or [{}])[0].get("adjclose") or ind["quote"][0]["close"]
     out = {}
     for ts, p in zip(d["timestamp"], precios):
         if p is not None:
-            out[dt.datetime.fromtimestamp(ts, dt.timezone.utc).isocalendar()[:2]] = float(p)
+            out[dt.datetime.fromtimestamp(ts, zona).isocalendar()[:2]] = float(p)
     return out
 
 
@@ -100,6 +112,7 @@ def prueba_vs_uno(beta_casa: float, ee_2y: float, ee_5y: float | None) -> dict:
 
 
 CONFIG = Path(__file__).resolve().parents[1] / "research" / "config.yaml"
+MACRO = CONFIG.parent / "macro" / "supuestos_macro.yaml"
 
 
 def aplicar_excepcion(out: dict, simbolo: str, excepciones: dict | None) -> dict:
@@ -122,13 +135,37 @@ def excepciones_de_la_casa() -> dict:
         return {}
 
 
+def indice_local(simbolo: str, pais: str | None, indice: str | None) -> str:
+    """Símbolo de Yahoo del índice contra el que se mide la beta. Fuera de México nunca se supone: se pide o sale del macro de la casa."""
+    if indice:
+        return indice
+    if simbolo.endswith(".MX") and pais in (None, "MX"):
+        return "^MXX"
+    if not pais or pais == "MX":
+        raise SystemExit(f"{simbolo} no cotiza en la BMV: indica --pais (con `mercados.<país>.indice` en el macro) o --indice")
+    import yaml
+    from tools.modelo.core import claves_de_pais
+    macro = yaml.safe_load(MACRO.read_text(encoding="utf-8")) or {}
+    v = (claves_de_pais(macro.get("mercados")).get(pais) or {}).get("indice")
+    if not v:
+        raise SystemExit(f"Falta `mercados.{pais}.indice` en research/macro/supuestos_macro.yaml (símbolo de Yahoo), o usa --indice")
+    return str(v)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tools.beta")
     ap.add_argument("simbolo", help="símbolo de Yahoo, p. ej. WALMEX.MX, GFNORTEO.MX, FUNO11.MX")
     ap.add_argument("--guardar", type=Path, help="carpeta donde guardar beta_<simbolo>.json como evidencia")
+    ap.add_argument("--pais", help="país de la acción, ISO de dos letras (por omisión, México para símbolos .MX)")
+    ap.add_argument("--indice", help="símbolo de Yahoo del índice local, en la misma moneda que la acción (p. ej. ^GSPC)")
     a = ap.parse_args(argv)
-    ipc5 = serie_semanal("^MXX", 5)
+    ind = indice_local(a.simbolo, a.pais, a.indice)
+    mx = ind == "^MXX"
+    ipc5 = serie_semanal(ind, 5)
     acc5 = serie_semanal(a.simbolo, 5)
+    m_acc, m_ind = MONEDAS.get(a.simbolo), MONEDAS.get(ind)
+    if m_acc and m_ind and m_acc.upper()[:2] != m_ind.upper()[:2]:      # GBp y GBP son la misma
+        raise SystemExit(f"{a.simbolo} cotiza en {m_acc} y {ind} en {m_ind}: usa la acción en su bolsa local, o un índice en {m_acc} con --indice")
     corte = sorted(acc5)[-105] if len(acc5) > 105 else sorted(acc5)[0]
     acc2 = {k: v for k, v in acc5.items() if k >= corte}
     r2y = regresion(rendimientos(acc2), rendimientos(ipc5))
@@ -137,18 +174,20 @@ def main(argv=None) -> int:
     except SystemExit:
         r5y = None
     beta = (2 / 3) * r2y["beta"] + (1 / 3) * r5y["beta"] if r5y else r2y["beta"]
-    fx = serie_semanal("MXN=X", 2)
-    usd = {k: p / fx[k] for k, p in acc2.items() if k in fx}
-    em = regresion(rendimientos(usd), rendimientos(serie_semanal("EEM", 2)))
+    em = None
+    if mx:
+        fx = serie_semanal("MXN=X", 2)
+        usd = {k: p / fx[k] for k, p in acc2.items() if k in fx}
+        em = regresion(rendimientos(usd), rendimientos(serie_semanal("EEM", 2)))
     out = {"simbolo": a.simbolo, "fecha_calculo": dt.date.today().isoformat(), "fuente": "Yahoo Finance (query1 chart API)",
-           "metodo": "Damodaran: 2/3 β 2 años + 1/3 β 5 años, semanales vs IPC (^MXX) en MXN",
-           "beta_casa": beta, "beta_blume": 0.67 * beta + 0.33, "ipc_2y": r2y, "ipc_5y": r5y,
-           "referencia_eem_usd_2y": em}
+           "metodo": "Damodaran: 2/3 β 2 años + 1/3 β 5 años, semanales vs " + ("IPC (^MXX) en MXN" if mx else f"{ind} en moneda local"),
+           "beta_casa": beta, "beta_blume": 0.67 * beta + 0.33,
+           **({"ipc_2y": r2y, "ipc_5y": r5y, "referencia_eem_usd_2y": em} if mx else {"indice": ind, "indice_2y": r2y, "indice_5y": r5y})}
     out.update(prueba_vs_uno(beta, r2y["error_estandar"], r5y["error_estandar"] if r5y else None))
     out = aplicar_excepcion(out, a.simbolo, excepciones_de_la_casa())
     print(f"{a.simbolo}: β casa {beta:.2f}  (2a {r2y['beta']:.2f} R² {r2y['r2']:.2f}"
           + (f"; 5a {r5y['beta']:.2f} R² {r5y['r2']:.2f}" if r5y else "; sin 5 años") + f")  Blume {out['beta_blume']:.2f}"
-          f"  | ref. vs EEM (USD) {em['beta']:.2f} R² {em['r2']:.2f}")
+          + (f"  | ref. vs EEM (USD) {em['beta']:.2f} R² {em['r2']:.2f}" if em else f"  | índice {ind}"))
     print(f"  prueba vs 1: EE {out['error_estandar_casa']:.3f}, t {out['t_vs_1']:.2f} -> β regla {out['beta_regla']:.4f}"
           + ("" if out["significativa_vs_1"] else " (no significativa: β = 1)"))
     if "beta_excepcion" in out:

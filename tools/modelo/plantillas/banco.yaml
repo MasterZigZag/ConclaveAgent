@@ -3,7 +3,7 @@
 # Correr:  python -m tools.modelo correr research/cobertura/__SECTOR__/__TICKER__/modelo.yaml
 
 meta:
-  ticker: __TICKER__
+  ticker: "__TICKER__"
   serie: null
   name: null
   sector: __SECTOR__
@@ -13,6 +13,7 @@ meta:
   analyst: null
   last_update: null
   projection_years: 5
+  # Empresa de otro país: agrega `country: "US"` (ISO). Año fiscal que no cierra en diciembre: `fiscal_year_end_month: 9`.
 
 market:
   price: null

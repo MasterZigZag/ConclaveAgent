@@ -1,7 +1,10 @@
 """Utilidades compartidas del motor de modelos financieros.
 
 Convenciones:
-- Año fiscal = año calendario (cierre en diciembre), como casi todas las emisoras de la BMV.
+- Año fiscal: por omisión, el calendario (cierre en diciembre). Otro cierre se declara en `meta.fiscal_year_end_month`; el año fiscal
+  lleva el número del año calendario en que CIERRA (el que termina en septiembre de 2026 es 2026), aunque la empresa lo llame distinto.
+- País: por omisión México. Otro se declara en `meta.country` (ISO de dos letras) y sus datos salen de `mercados` y `divisas` en el
+  macro de la casa. Ver «Otros mercados» en docs/metodologia_valuacion.md.
 - Todas las cifras de un modelo están en la moneda de reporte (`meta.currency`) y en las
   unidades declaradas en `meta.units` (normalmente millones). Las cifras por acción están en
   la misma moneda. La conversión a la moneda de cotización solo ocurre al final (precio objetivo).
@@ -10,7 +13,9 @@ Convenciones:
 """
 from __future__ import annotations
 
+import calendar
 import datetime as dt
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -26,7 +31,7 @@ DEFAULT_CONFIG = {
     "calificaciones": {"compra_min_rendimiento": 0.15, "venta_max_rendimiento": 0.0},
     "alertas": {"peso_valor_terminal_max": 0.75, "spread_minimo_wacc_g": 0.02, "dias_max_precio": 10},
     # Regla de la casa (2026-12-16): Ke nominal en MXN igual para todas las emisoras. None => CAPM de Damodaran.
-    "costo_capital": {"ke_mxn_fijo": None},
+    "costo_capital": {"ke_mxn_fijo": None, "ke_usd_por_pais": {}},
 }
 
 
@@ -79,6 +84,11 @@ class Result:
 def load_yaml(path: str | Path) -> dict:
     with open(path, encoding="utf-8") as fh:
         return yaml.safe_load(fh) or {}
+
+
+def claves_de_pais(d) -> dict:
+    """Mapa por país con claves de texto: YAML lee NO (Noruega) sin comillas como falso."""
+    return {"NO" if k is False else str(k): v for k, v in d.items()} if isinstance(d, dict) else {}
 
 
 def load_config() -> dict:
@@ -204,25 +214,40 @@ def cagr(start, end, years: int):
 
 
 # --------------------------------------------------------------------------- fechas y descuento
-def fy_end(year: int) -> dt.date:
-    return dt.date(year, 12, 31)
+def mes_cierre(meta: dict) -> int:
+    """Mes en que cierra el año fiscal (`meta.fiscal_year_end_month`); 12 si no se declara."""
+    m = meta.get("fiscal_year_end_month")
+    if m is None:
+        return 12
+    if isinstance(m, bool) or not isinstance(m, int) or not 1 <= m <= 12:
+        raise ModelError(f"'meta.fiscal_year_end_month' debe ser un mes de 1 a 12 (recibido: {m!r})")
+    return m
 
 
-def remaining_fraction(d: dt.date) -> float:
+def fy_end(year: int, mes: int = 12) -> dt.date:
+    return dt.date(year, mes, calendar.monthrange(year, mes)[1])
+
+
+def fy_de(d: dt.date, mes: int = 12) -> int:
+    """Año fiscal al que pertenece `d` (se nombra por el año en que cierra)."""
+    return d.year if d <= fy_end(d.year, mes) else d.year + 1
+
+
+def remaining_fraction(d: dt.date, mes: int = 12) -> float:
     """Fracción del año fiscal de `d` que falta por transcurrir."""
-    return max(0.0, min(1.0, (fy_end(d.year) - d).days / 365.0))
+    return max(0.0, min(1.0, (fy_end(fy_de(d, mes), mes) - d).days / 365.0))
 
 
-def ntm(values: dict[int, float], d: dt.date, label: str = "") -> float:
+def ntm(values: dict[int, float], d: dt.date, label: str = "", mes: int = 12) -> float:
     """Próximos 12 meses a partir de `d`, ponderando años fiscales por tiempo."""
-    f = remaining_fraction(d)
-    a, b = values.get(d.year), values.get(d.year + 1)
+    f, y = remaining_fraction(d, mes), fy_de(d, mes)
+    a, b = values.get(y), values.get(y + 1)
     if a is None or b is None:
-        raise ModelError(f"No hay datos de {label or 'la serie'} para calcular NTM al {d} (años {d.year} y {d.year + 1})")
+        raise ModelError(f"No hay datos de {label or 'la serie'} para calcular NTM al {d} (años {y} y {y + 1})")
     return f * a + (1 - f) * b
 
 
-def ntm_dividend(market: dict, values: dict[int, float], d: dt.date, label: str) -> float:
+def ntm_dividend(market: dict, values: dict[int, float], d: dt.date, label: str, mes: int = 12) -> float:
     """Dividendo por acción de los próximos 12 meses (moneda del modelo).
 
     Por defecto prorratea los DPA anuales por tiempo. Si hay dividendos decretados con pago en las próximas semanas
@@ -232,24 +257,25 @@ def ntm_dividend(market: dict, values: dict[int, float], d: dt.date, label: str)
     v = market.get("dividends_ntm_per_share")
     if v is not None:
         return num(v, "market.dividends_ntm_per_share")
-    return ntm(values, d, label)
+    return ntm(values, d, label, mes)
 
 
-def point_in_time(values_ye: dict[int, float], d: dt.date, label: str = "") -> float:
+def point_in_time(values_ye: dict[int, float], d: dt.date, label: str = "", mes: int = 12) -> float:
     """Interpolación lineal de un saldo de balance entre cierres de año."""
-    prev, cur = values_ye.get(d.year - 1), values_ye.get(d.year)
+    y = fy_de(d, mes)
+    prev, cur = values_ye.get(y - 1), values_ye.get(y)
     if prev is None or cur is None:
         raise ModelError(f"No hay saldos de {label or 'balance'} para interpolar al {d}")
-    elapsed = 1 - remaining_fraction(d)
+    elapsed = 1 - remaining_fraction(d, mes)
     return prev + elapsed * (cur - prev)
 
 
-def discount_schedule(d0: dt.date, years: list[int], mid_year: bool) -> list[tuple[float, float]]:
+def discount_schedule(d0: dt.date, years: list[int], mid_year: bool, mes: int = 12) -> list[tuple[float, float]]:
     """Para cada año proyectado: (fracción del flujo que corresponde después de d0, periodo de descuento en años)."""
     out = []
     for y in years:
-        start = max(d0, fy_end(y - 1))
-        end = fy_end(y)
+        start = max(d0, fy_end(y - 1, mes))
+        end = fy_end(y, mes)
         frac = max(0.0, min(1.0, (end - start).days / 365.0))
         t_end = max(0.0, (end - d0).days / 365.0)
         out.append((frac, t_end - frac / 2 if mid_year else t_end))
@@ -269,7 +295,7 @@ def load_macro() -> dict:
 
 def macro_value(path: str, warnings: list) -> float:
     m = load_macro()
-    node: Any = m
+    node: Any = m | {"mercados": claves_de_pais(m.get("mercados"))} if path.startswith("mercados.") else m
     for part in path.split("."):
         node = node.get(part) if isinstance(node, dict) else None
     if node is None:
@@ -282,6 +308,10 @@ def macro_value(path: str, warnings: list) -> float:
         msg = f"Supuestos macro en estado '{estado}' (no 'vigente'); revisar con el macro-economist"
         if msg not in warnings:
             warnings.append(msg)
+    if path.startswith(("mercados.", "divisas.")):
+        node = num(node, f"supuestos_macro.yaml: {path}")
+        if not path.rsplit(".", 1)[1].startswith("por_usd") and not -0.5 < node < 1:
+            raise ModelError(f"supuestos_macro.yaml: {path} = {node}: captúralo en decimales (4% es 0.04)")
     return float(node)
 
 
@@ -290,6 +320,54 @@ def resolve(val: dict, key: str, macro_path: str, warnings: list, default="macro
     if v == "macro":
         return macro_value(macro_path, warnings), f"macro:{macro_path}"
     return num(v, f"valuation.{key}"), "modelo"
+
+
+# --------------------------------------------------------------------------- país y moneda
+def pais_de(meta: dict, market: dict) -> str:
+    """País de riesgo del modelo (`meta.country`, ISO de dos letras); MX si no se declara y el modelo es de los de siempre.
+
+    Sin MXN de por medio no se supone México: un modelo en USD con precio en USD cargaría riesgo país mexicano en silencio."""
+    p = meta.get("country")
+    ccy, pccy = meta.get("currency", "MXN"), market.get("price_currency", "MXN")
+    for m in (ccy, pccy):
+        if not isinstance(m, str) or not re.fullmatch(r"[A-Z]{3}", m) or m == "GBX":
+            raise ModelError(f"Moneda no válida: {m!r} (código ISO de tres letras, p. ej. MXN, USD, EUR; los precios en peniques van en GBP)")
+    if p is None:
+        if (ccy, pccy) not in (("MXN", "MXN"), ("USD", "MXN")):
+            raise ModelError(f"Falta 'meta.country' (código ISO del país de riesgo, p. ej. US): el modelo está en {ccy} con precio en {pccy}")
+        return "MX"
+    if p is False:   # YAML lee NO (Noruega) sin comillas como falso
+        p = "NO"
+    if not isinstance(p, str) or not re.fullmatch(r"[A-Z]{2}", p):
+        raise ModelError(f"'meta.country' debe ser un código ISO de dos letras mayúsculas (recibido: {p!r})")
+    return p
+
+
+def _por_usd(ccy: str, plazo: str, warnings: list) -> float:
+    """Unidades de `ccy` por dólar; `plazo` = spot | 12m."""
+    if ccy == "USD":
+        return 1.0
+    v = macro_value(f"mercado.usdmxn_{plazo}" if ccy == "MXN" else f"divisas.{ccy}.por_usd_{plazo}", warnings)
+    if v <= 0:
+        raise ModelError(f"El tipo de cambio de {ccy} ({plazo}) debe ser mayor que cero")
+    return v
+
+
+def _inflacion_lp(val: dict, ccy: str, warnings: list) -> float:
+    clave, ruta = {"MXN": ("inflation_mx", "largo_plazo.inflacion"), "USD": ("inflation_us", "largo_plazo.inflacion_eua")}.get(
+        ccy, ("inflation_local", f"divisas.{ccy}.inflacion"))
+    return resolve(val, clave, ruta, warnings)[0]
+
+
+def ke_usd_de_la_casa(pais: str) -> float | None:
+    """Ke nominal en USD que la casa fijó para un país distinto de México (`costo_capital.ke_usd_por_pais`), o None."""
+    v = claves_de_pais((load_config().get("costo_capital") or {}).get("ke_usd_por_pais")).get(pais)
+    if v is None:
+        return None
+    v = num(v, f"config.costo_capital.ke_usd_por_pais.{pais}")
+    if not 0 < v < 1:
+        raise ModelError(f"config.costo_capital.ke_usd_por_pais.{pais} fuera de rango: {v} (se espera una tasa, p. ej. 0.09)")
+    return v
 
 
 _KE_FIJO_CACHE: tuple | None = None
@@ -313,7 +391,7 @@ def ke_mxn_fijo_de_la_casa() -> float | None:
     return _KE_FIJO_CACHE[1]
 
 
-def cost_of_equity(val: dict, currency: str, warnings: list) -> dict:
+def cost_of_equity(val: dict, currency: str, warnings: list, pais: str = "MX") -> dict:
     """Costo de capital. Regla de la casa (2026-12-16): Ke fijo en MXN para todas las emisoras, si está configurado.
 
     Con `costo_capital.ke_mxn_fijo` en research/config.yaml:
@@ -331,31 +409,43 @@ def cost_of_equity(val: dict, currency: str, warnings: list) -> dict:
          se puede capturar `country_risk_lambda` (p. ej. < 1 para emisoras con ingresos mayormente fuera de México).
     2) En MXN: Ke_MXN = (1 + Ke_USD) x (1 + inflación MX) / (1 + inflación EUA) - 1, con inflaciones de largo plazo.
        No se usa el M Bono como tasa libre de riesgo (incluye primas por plazo/inflación que no son riesgo de capital).
+
+    Otro país: la prima país es la suya (`mercados.<país>.prima_riesgo_pais`) y el Ke fijo en MXN NO se aplica, porque ya trae el
+    riesgo de México; la casa puede fijar un Ke en USD por país (`costo_capital.ke_usd_por_pais`). Otra moneda: el Ke en USD se
+    lleva a ella con su inflación de largo plazo (`divisas.<moneda>.inflacion`), igual que a MXN.
     """
-    if currency not in ("MXN", "USD"):
-        raise ModelError(f"Moneda de modelo no soportada: {currency} (usa MXN o USD)")
     for legacy in ("equity_risk_premium",):
         if legacy in val:
             raise ModelError(f"'valuation.{legacy}' ya no se usa: la casa aplica Damodaran (mature_erp + country_risk_premium)")
     rf, rf_src = resolve(val, "risk_free_usd", "damodaran.rf_usd_ajustada", warnings)
     erp_m, erp_src = resolve(val, "mature_erp", "damodaran.erp_madura", warnings)
-    crp, crp_src = resolve(val, "country_risk_premium", "damodaran.prima_riesgo_pais_mexico", warnings)
+    crp, crp_src = resolve(val, "country_risk_premium", "damodaran.prima_riesgo_pais_mexico" if pais == "MX"
+                           else f"mercados.{pais}.prima_riesgo_pais", warnings)
     beta = num(val.get("beta"), "valuation.beta")
     lam_v = val.get("country_risk_lambda", "beta")
     lam = beta if lam_v == "beta" else num(lam_v, "valuation.country_risk_lambda")
     srp = num(val.get("specific_risk_premium", 0.0), "valuation.specific_risk_premium")
     ke_capm_usd = rf + beta * erp_m + lam * crp + srp
-    fijo = ke_mxn_fijo_de_la_casa()
+    fijo = ke_mxn_fijo_de_la_casa() if pais == "MX" else None
+    fijo_usd = ke_usd_de_la_casa(pais) if pais != "MX" else None
     pi_mx = pi_us = None
     if currency == "MXN" or fijo is not None:
-        pi_mx, _ = resolve(val, "inflation_mx", "largo_plazo.inflacion", warnings)
-        pi_us, _ = resolve(val, "inflation_us", "largo_plazo.inflacion_eua", warnings)
+        pi_mx = _inflacion_lp(val, "MXN", warnings)
+    if currency != "USD" or fijo is not None:
+        pi_us = _inflacion_lp(val, "USD", warnings)
     ke_usd = ke_capm_usd if fijo is None else (1 + fijo) * (1 + pi_us) / (1 + pi_mx) - 1 + srp
+    if fijo_usd is not None:
+        ke_usd = fijo_usd + srp
     out = {"rf": rf, "rf_src": rf_src, "erp_mature": erp_m, "erp_src": erp_src, "crp": crp, "crp_src": crp_src,
-           "lambda": lam, "beta": beta, "srp": srp, "ke_usd": ke_usd, "erp": erp_m + crp, "ke_fijo_mxn": fijo}
+           "lambda": lam, "beta": beta, "srp": srp, "ke_usd": ke_usd, "erp": erp_m + crp, "ke_fijo_mxn": fijo,
+           "ke_fijo_usd": fijo_usd, "pais": pais, "moneda": currency}
     if currency == "USD":
         out.update(ke=ke_usd, ke_capm=ke_capm_usd, infl_mx=pi_mx if fijo is not None else None,
                    infl_us=pi_us if fijo is not None else None)
+    elif currency != "MXN":
+        pi_x = _inflacion_lp(val, currency, warnings)
+        a_x = (1 + pi_x) / (1 + pi_us)
+        out.update(ke=(1 + ke_usd) * a_x - 1, ke_capm=(1 + ke_capm_usd) * a_x - 1, infl_mx=pi_mx, infl_us=pi_us, infl_local=pi_x)
     else:
         a_mxn = (1 + pi_mx) / (1 + pi_us)
         out.update(ke=(1 + ke_usd) * a_mxn - 1, ke_capm=(1 + ke_capm_usd) * a_mxn - 1, infl_mx=pi_mx, infl_us=pi_us)
@@ -364,41 +454,53 @@ def cost_of_equity(val: dict, currency: str, warnings: list) -> dict:
 
 def coe_rows(coe: dict) -> list:
     """Filas de la hoja de valuación con el desglose del costo de capital."""
+    pais = "México" if coe.get("pais", "MX") == "MX" else coe["pais"]
+    local = [KV(f"Inflación LP {coe['moneda']}", coe["infl_local"], "pct")] if coe.get("infl_local") is not None else []
+    if coe.get("ke_fijo_usd") is not None:
+        return [Section(f"Costo de capital (Ke directo de la casa para {pais}, en USD)"),
+                KV("Ke de la casa en USD", coe["ke_fijo_usd"], "pct"),
+                KV("Prima específica (se suma al Ke)", coe["srp"], "pct"),
+                *([KV("Inflación LP EUA", coe["infl_us"], "pct")] if local else []), *local,
+                KV("Ke usado en la valuación", coe["ke"], "pct", True), KV("Ke CAPM (referencia)", coe["ke_capm"], "pct")]
     if coe.get("ke_fijo_mxn") is not None:
         return [Section("Costo de capital (Ke directo de la casa, en MXN)"),
                 KV("Ke de la casa en MXN", coe["ke_fijo_mxn"], "pct"),
-                KV("Inflación LP México", coe["infl_mx"], "pct"), KV("Inflación LP EUA", coe["infl_us"], "pct"),
+                KV("Inflación LP México", coe["infl_mx"], "pct"), KV("Inflación LP EUA", coe["infl_us"], "pct"), *local,
                 KV("Prima específica (se suma al Ke)", coe["srp"], "pct"),
                 KV("Ke en USD (equivalente por diferencial de inflación)", coe["ke_usd"], "pct"),
                 KV("Ke usado en la valuación", coe["ke"], "pct", True),
                 Section("Referencia: CAPM de Damodaran (no entra en la valuación)"),
                 KV("Tasa libre de riesgo USD ajustada (Damodaran)", coe["rf"], "pct"),
                 KV("ERP madura (implícita S&P 500)", coe["erp_mature"], "pct"),
-                KV("Prima de riesgo país México (CRP)", coe["crp"], "pct"),
+                KV(f"Prima de riesgo país {pais} (CRP)", coe["crp"], "pct"),
                 KV("Beta", coe["beta"], "x"), KV("Lambda (exposición a riesgo país)", coe["lambda"], "x"),
                 KV("Ke CAPM (referencia)", coe["ke_capm"], "pct")]
     rows = [Section("Costo de capital (Damodaran)"),
             KV("Tasa libre de riesgo USD ajustada (Damodaran)", coe["rf"], "pct"), KV("  Fuente", coe["rf_src"], "text"),
             KV("ERP madura (implícita S&P 500)", coe["erp_mature"], "pct"), KV("  Fuente", coe["erp_src"], "text"),
-            KV("Prima de riesgo país México (CRP)", coe["crp"], "pct"), KV("  Fuente", coe["crp_src"], "text"),
+            KV(f"Prima de riesgo país {pais} (CRP)", coe["crp"], "pct"), KV("  Fuente", coe["crp_src"], "text"),
             KV("Beta", coe["beta"], "x"), KV("Lambda (exposición a riesgo país)", coe["lambda"], "x"),
             KV("Prima específica", coe["srp"], "pct"), KV("Ke en USD", coe["ke_usd"], "pct", True)]
-    if coe.get("infl_mx") is not None:
+    if local:
+        rows += [KV("Inflación LP EUA", coe["infl_us"], "pct"), *local,
+                 KV(f"Ke en {coe['moneda']} (diferencial de inflación)", coe["ke"], "pct", True)]
+    elif coe.get("infl_mx") is not None:
         rows += [KV("Inflación LP México", coe["infl_mx"], "pct"), KV("Inflación LP EUA", coe["infl_us"], "pct"),
                  KV("Ke en MXN (diferencial de inflación)", coe["ke"], "pct", True)]
     return rows
 
 
 def fx_rates(meta: dict, market: dict, val: dict, warnings: list) -> tuple[float, float]:
-    """(fx spot, fx a 12 meses) para convertir de moneda de modelo a moneda de cotización."""
+    """(fx spot, fx a 12 meses) para convertir de moneda de modelo a moneda de cotización.
+
+    `valuation.fx_spot` y `fx_12m` son unidades de la moneda del precio por una de la del modelo; por omisión, el cruce por el dólar."""
     ccy, pccy = meta.get("currency", "MXN"), market.get("price_currency", "MXN")
     if ccy == pccy:
         return 1.0, 1.0
-    if (ccy, pccy) != ("USD", "MXN"):
-        raise ModelError(f"Conversión {ccy}->{pccy} no soportada (solo USD->MXN)")
-    spot, _ = resolve(val, "fx_spot", "mercado.usdmxn_spot", warnings)
-    fwd, _ = resolve(val, "fx_12m", "mercado.usdmxn_12m", warnings)
-    return spot, fwd
+    def fx(clave: str, plazo: str) -> float:
+        v = val.get(clave, "macro")
+        return num(v, f"valuation.{clave}") if v != "macro" else _por_usd(pccy, plazo, warnings) / _por_usd(ccy, plazo, warnings)
+    return fx("fx_spot", "spot"), fx("fx_12m", "12m")
 
 
 def rating(total_return: float, cfg: dict) -> str:
@@ -432,11 +534,21 @@ def market_block(market: dict, cfg: dict, warnings: list) -> tuple[float, dt.dat
     return price, d0
 
 
-def gordon_checks(rate: float, g: float, cfg: dict, warnings: list, label: str) -> None:
+def gordon_checks(rate: float, g: float, cfg: dict, warnings: list, label: str, pais: str = "MX",
+                  ccy: str = "MXN", val: dict | None = None) -> None:
     if rate - g < cfg["alertas"]["spread_minimo_wacc_g"] - 1e-12:
         raise ModelError(f"{label} ({rate:.2%}) menos g ({g:.2%}) es menor al spread mínimo de la casa")
     m = load_macro()
-    lp = (m.get("largo_plazo") or {}).get("crecimiento_nominal")
+    if pais == "MX":
+        lp = (m.get("largo_plazo") or {}).get("crecimiento_nominal")
+    else:
+        b, lp = claves_de_pais(m.get("mercados")).get(pais) or {}, None
+        if b.get("crecimiento_nominal") is None or not b.get("moneda"):
+            warnings.append(f"Sin tope para g terminal: captura mercados.{pais}.crecimiento_nominal y mercados.{pais}.moneda en el macro de la casa")
+        else:   # el tope es nominal en la moneda del país; g, en la del modelo
+            lp = macro_value(f"mercados.{pais}.crecimiento_nominal", warnings)
+            if b["moneda"] != ccy:
+                lp = (1 + lp) * (1 + _inflacion_lp(val or {}, ccy, warnings)) / (1 + _inflacion_lp({}, b["moneda"], warnings)) - 1
     if lp is not None and g > float(lp):
         warnings.append(f"g terminal ({g:.2%}) supera el crecimiento nominal de largo plazo del macro ({float(lp):.2%})")
 
@@ -469,5 +581,7 @@ def finalize_summary(*, meta, market, price, d0, tp, fv, dps_ntm_price, ke, meth
         "target_by_method": methods,
         "weights": weights,
         "generated_at": dt.datetime.now().isoformat(timespec="seconds"),
+        **({"country": pais_de(meta, market)} if meta.get("country") not in (None, "MX") else {}),
+        **({"fiscal_year_end_month": mes_cierre(meta)} if mes_cierre(meta) != 12 else {}),
         **extra,
     }

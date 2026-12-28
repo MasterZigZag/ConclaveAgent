@@ -26,7 +26,7 @@ from tools.modelo import envio as _envio
 
 REPO_ROOT = core.REPO_ROOT
 ID_PLANTILLA = "tu-casa"          # id de equipo con el que viene la plantilla: hay que cambiarlo antes de enviar
-META_FIJA = ("ticker", "serie", "sector", "model_type", "currency", "units", "projection_years")
+META_FIJA = ("ticker", "serie", "sector", "model_type", "currency", "units", "projection_years", "country", "fiscal_year_end_month")
 METRICAS = ("revenue", "ebitda", "net_income", "eps", "dps")
 HISTORIA_OPCIONAL = ("dps", "other_income")   # series de `historical` que pueden quedar en null en una ronda de datos propios
 ANOS_HISTORIA_MINIMOS = 3         # años recientes que la casa debe capturar completos en una ronda de datos propios

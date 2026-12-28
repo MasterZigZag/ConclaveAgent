@@ -9,7 +9,7 @@ from __future__ import annotations
 import datetime as dt
 
 from .core import (KV, coe_rows, ntm_dividend, Result, Row, Section, avg, blend_target, cagr, cost_of_equity, discount_schedule, div,
-                   finalize_summary, fx_rates, gordon_checks, growth, hist_series, load_config, market_block, ntm,
+                   finalize_summary, fx_rates, gordon_checks, growth, hist_series, load_config, market_block, mes_cierre, pais_de, ntm,
                    num, point_in_time, proj_series, projection_setup, section)
 
 
@@ -20,7 +20,7 @@ def run(data: dict) -> Result:
     warnings: list[str] = []
     hy, py = projection_setup(meta, hist)
     nh, n = len(hy), len(py)
-    ccy = meta.get("currency", "MXN")
+    ccy, pais, cierre = meta.get("currency", "MXN"), pais_de(meta, market), mes_cierre(meta)
 
     H = lambda k, req=True: hist_series(hist, k, nh, req)  # noqa: E731
     loans, deposits, assets, ea = H("loans"), H("deposits"), H("total_assets"), H("earning_assets")
@@ -91,16 +91,16 @@ def run(data: dict) -> Result:
     price, d0 = market_block(market, cfg, warnings)
     target_date = d0 + dt.timedelta(days=365)
     fx_spot, fx_12m = fx_rates(meta, market, val, warnings)
-    coe = cost_of_equity(val, ccy, warnings)
+    coe = cost_of_equity(val, ccy, warnings, pais)
     ke = coe["ke"]
     g = num(val.get("terminal_growth"), "valuation.terminal_growth")
-    gordon_checks(ke, g, cfg, warnings, "Ke")
+    gordon_checks(ke, g, cfg, warnings, "Ke", pais, ccy, val)
     bv0 = num(market.get("book_equity", equity[-1]), "market.book_equity")
     if "book_equity" not in market:
         warnings.append("market.book_equity no capturado: se usa el capital del último cierre anual (usa el último trimestre)")
     sh0 = num(market.get("shares_outstanding", shares[-1]), "market.shares_outstanding")
 
-    sched = discount_schedule(d0, py, mid_year=False)
+    sched = discount_schedule(d0, py, mid_year=False, mes=cierre)
     eq_prev = [equity[-1]] + P["eq"][:-1]
 
     def ri_value(k: float, gg: float) -> dict:
@@ -115,20 +115,20 @@ def run(data: dict) -> Result:
         return dict(ri=ri, pv=pv, tv=tv, pv_tv=pv_tv, value=value, per_share=value / sh0, roe_n=roe_n)
 
     base = ri_value(ke, g)
-    dps_ntm = ntm_dividend(market, by_year("dps"), d0, "DPA")
+    dps_ntm = ntm_dividend(market, by_year("dps"), d0, "DPA", mes=cierre)
     tps = {"residual_income": (base["per_share"] * (1 + ke) - dps_ntm) * fx_12m}
     sust_roe = num(val.get("sustainable_roe", base["roe_n"]), "valuation.sustainable_roe")
     pbv_just = (sust_roe - g) / (ke - g)
-    bvps_t = point_in_time(by_year("bvps"), target_date, "VL por acción")
+    bvps_t = point_in_time(by_year("bvps"), target_date, "VL por acción", mes=cierre)
     tps["pbv"] = pbv_just * bvps_t * fx_12m
     mult = val.get("multiples") or {}
-    eps_t = ntm(by_year("eps"), target_date, "UPA")
+    eps_t = ntm(by_year("eps"), target_date, "UPA", mes=cierre)
     if mult.get("pe_target") is not None:
         tps["pe"] = num(mult["pe_target"], "valuation.multiples.pe_target") * eps_t * fx_12m
     tp, weights = blend_target(tps, val.get("weights"))
 
     price_m = price / fx_spot
-    eps_ntm = ntm(by_year("eps"), d0, "UPA")
+    eps_ntm = ntm(by_year("eps"), d0, "UPA", mes=cierre)
     bvps0 = bv0 / sh0
     steps = [-0.01, -0.005, 0.0, 0.005, 0.01]
     sens = {"row_label": "Ke", "col_label": "g", "rows": [ke + s for s in steps], "cols": [g + s for s in steps],

@@ -19,7 +19,17 @@ def run_model(data: dict) -> Result:
         from .fibra import run
     else:
         raise ModelError(f"meta.model_type debe ser uno de {MODEL_TYPES} (recibido: {tipo!r})")
-    return run(data)
+    tk = data["meta"].get("ticker")
+    if tk is not None and not isinstance(tk, str):
+        raise ModelError(f"meta.ticker debe ser texto (recibido: {tk!r}): ponlo entre comillas, p. ej. \"ON\" o \"1234\"")
+    res = run(data)
+    if tipo == "fibra" and res.summary.get("country"):   # CBFI es un título mexicano
+        for filas in res.sheets.values():
+            for x in filas:
+                for a in ("label", "title"):
+                    if isinstance(getattr(x, a, None), str):
+                        setattr(x, a, getattr(x, a).replace("CBFIs", "títulos").replace("CBFI", "título"))
+    return res
 
 
 __all__ = ["run_model", "ModelError", "Result", "MODEL_TYPES"]

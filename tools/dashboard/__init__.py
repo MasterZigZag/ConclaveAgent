@@ -545,6 +545,8 @@ def _universo() -> dict[str, dict]:
     out = {}
     for sector, blk in (u.get("sectores") or {}).items():
         for e in blk.get("emisoras", []):
+            if e["ticker"] in out:
+                raise ValueError(f"universo.yaml: la clave {e['ticker']!r} está repetida; usa un sufijo para la de otro mercado (p. ej. GAP.US)")
             out[e["ticker"]] = {**e, "sector_clave": sector}
     return out
 

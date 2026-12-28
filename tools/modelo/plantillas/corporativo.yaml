@@ -4,16 +4,17 @@
 # Correr:  python -m tools.modelo correr research/cobertura/__SECTOR__/__TICKER__/modelo.yaml
 
 meta:
-  ticker: __TICKER__          # clave de pizarra BMV (ej. WALMEX)
+  ticker: "__TICKER__"          # clave de pizarra BMV (ej. WALMEX)
   serie: null                 # serie que cotiza (ej. "*", "B", "CPO")
   name: null
   sector: __SECTOR__
   model_type: corporativo
-  currency: MXN               # moneda de REPORTE (MXN o USD)
+  currency: MXN               # moneda de REPORTE (código ISO)
   units: millones
   analyst: null               # ej. analyst-consumo
   last_update: null           # AAAA-MM-DD
   projection_years: 5         # mínimo 5 (estándar de la casa)
+  # Empresa de otro país: agrega `country: "US"` (ISO). Año fiscal que no cierra en diciembre: `fiscal_year_end_month: 9`.
 
 market:
   price: null                 # último precio de cierre

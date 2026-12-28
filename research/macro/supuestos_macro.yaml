@@ -155,4 +155,8 @@ largo_plazo:
   inflacion: 0.035
   crecimiento_nominal: 0.0557    # (1.020 x 1.035) - 1 = 5.57%; tope de referencia para g terminal en MXN
 
+# Otros mercados: uno por país o moneda que cubra la casa, con fuente. Formato en docs/metodologia_valuacion.md, «Otros mercados».
+mercados: {}        # "US": {prima_riesgo_pais: , moneda: USD, crecimiento_nominal: , indice: "^GSPC"}
+divisas: {}         # EUR: {por_usd_spot: , por_usd_12m: , inflacion: }
+
 temas_clave: []   # mensajes principales del macro vigente (los escribe el macroeconomista)

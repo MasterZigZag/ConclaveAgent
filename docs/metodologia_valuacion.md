@@ -25,7 +25,7 @@ Alertas), `resumen.json` (para tablero/Strategist), `resumen.md` (tablas listas 
 ## Reglas comunes
 
 - **Horizonte:** mínimo 5 años de proyección (`meta.projection_years`, el motor rechaza menos). Históricos:
-  idealmente 5 años (mínimo 2). Año fiscal = calendario.
+  idealmente 5 años (mínimo 2). Año fiscal = calendario, salvo que se declare `meta.fiscal_year_end_month`.
 - **Supuestos:** escalar o lista de un valor por año. Todo supuesto clave lleva justificación en `rationale`.
 - **Costo de capital: cada casa determina su Ke** (es juicio de la casa, no un dato):
   - Camino (a), Ke directo: un Ke nominal en MXN de la casa en `research/config.yaml`
@@ -44,6 +44,7 @@ Alertas), `resumen.json` (para tablero/Strategist), `resumen.md` (tablas listas 
     usa como referencia de mercado (yield gap del Strategist).
 - **Moneda:** el modelo se construye en la moneda de reporte. Emisoras que reportan en USD (p. ej. GMEXICO,
   CEMEX, ORBIA, ALPEK, VESTA, FIBRAPL) usan Ke en USD y el PO se convierte a MXN con el FX a 12 meses de la casa.
+- **Otros países, monedas y años fiscales:** sección «Otros mercados», al final.
 - **Valuación a fecha:** los flujos se descuentan desde la fecha del precio; el primer año proyectado solo
   cuenta la fracción restante del año. Las partidas de balance (deuda neta, minoritario, capital) se toman del
   **último trimestre reportado** (`market.*`), no del último cierre anual.
@@ -281,3 +282,49 @@ nunca toca el escenario base: el PO publicado es el del modelo sin choques.
 5. Valor terminal < 75% del VE (o explicación), g ≤ crecimiento nominal de LP.
 6. Sensibilidad (WACC/Ke × g) revisada; escenario alcista y bajista descritos en el reporte con su PO.
 7. Cero alertas sin explicar.
+
+## Otros mercados
+
+El motor supone México y cierre en diciembre si el modelo no dice otra cosa. Para una empresa de otro país:
+
+```bash
+python -m tools.modelo nuevo <TICKER> --sector tecnologia --tipo corporativo --pais US --moneda USD --cierre-fiscal 9
+```
+
+**En el modelo** (`meta`):
+
+| Campo | Qué es |
+|---|---|
+| `country` | País de riesgo, ISO de dos letras entre comillas (`"US"`). Obligatorio si el modelo no es en pesos, o en dólares con precio en pesos |
+| `currency`, `market.price_currency` | Moneda de los estados y del precio, códigos ISO. Una acción que cotiza en peniques se captura en libras (`GBP`) |
+| `fiscal_year_end_month` | Mes del cierre fiscal. Los años se nombran por el calendario en que cierran: el que termina en enero de 2027 es 2027 |
+
+**En `research/macro/supuestos_macro.yaml`** (los captura el macroeconomista, con fuente y fecha):
+
+```yaml
+mercados:
+  "US": {prima_riesgo_pais: <decimal>, moneda: USD, crecimiento_nominal: <decimal>, indice: "^GSPC"}
+divisas:                                                                                  # no hace falta para MXN ni USD
+  EUR: {por_usd_spot: <unidades por dólar>, por_usd_12m: <unidades por dólar>, inflacion: <largo plazo, decimal>}
+```
+
+`prima_riesgo_pais` es el CRP de Damodaran. `crecimiento_nominal` (en `moneda`) es el tope de g; si el modelo está en otra moneda, el motor lo
+convierte con el diferencial de inflación. Sin él, el motor corre con una alerta. Si falta cualquier otro dato, se detiene y dice cuál. También se puede capturar en `valuation` con su justificación (`country_risk_premium`,
+`inflation_local`, `fx_spot` y `fx_12m`, en moneda del precio por una unidad de la moneda del modelo).
+
+**Impuestos.** `valuation.marginal_tax_rate` es obligatoria fuera de México: el 30% de la plantilla es la tasa mexicana.
+
+**Claves.** Si el ticker ya existe en el universo (GAP es Grupo Aeroportuario del Pacífico y también Gap Inc.), usa un sufijo: `GAP.US`.
+
+**Costo de capital.** Mismo marco: `Ke_USD = rf + β × ERP madura + λ × CRP del país`, llevado a la moneda del modelo con el diferencial de
+inflación. El Ke fijo en pesos de la casa (`ke_mxn_fijo`) **no se aplica a otros países**, porque ya incluye el riesgo de México. Si tu casa
+prefiere un Ke directo, fíjalo por país en `research/config.yaml`: `costo_capital.ke_usd_por_pais: {"US": <decimal>}` (nominal, en dólares).
+
+**Beta.** `python -m tools.beta <SÍMBOLO> --pais US` (usa `mercados.US.indice`) o `--indice ^GSPC`. La acción y el índice deben cotizar en la
+misma moneda: para un ADR usa la acción en su bolsa de origen.
+
+**Trimestres.** `nTaa` es el trimestre fiscal de la empresa. Con cierre en septiembre, 1T27 es octubre a diciembre de 2026. En
+`research/calendario_resultados.yaml` anota su `cierre` y su `foto_previa` en el renglón de la emisora.
+
+**Umbrales de recomendación.** Son los mismos (15% y 0%) y el rendimiento se mide en la moneda del precio: 15% en dólares no equivale a 15% en
+pesos. Tenlo presente al comparar emisoras de mercados distintos.

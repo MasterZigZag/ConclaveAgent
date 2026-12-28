@@ -54,7 +54,7 @@ import zlib
 from pathlib import Path
 
 from . import run_model
-from .core import MIN_PROJECTION_YEARS, ModelError, as_date, load_config, load_yaml, macro_value, num, remaining_fraction
+from .core import MIN_PROJECTION_YEARS, ModelError, as_date, load_config, load_yaml, fx_rates, fy_de, mes_cierre, num, remaining_fraction
 
 PERCENTILES = (5, 10, 25, 50, 75, 90, 95)
 DEFAULTS = {
@@ -76,7 +76,7 @@ ETIQUETAS = {
     "fx": "USDMXN a 12 meses", "commodity": "Commodities", "ingresos": "Crecimiento de ingresos",
     "margen": "Margen EBITDA", "capex": "Capex", "cartera": "Crecimiento de cartera", "min": "Margen financiero (MIN)",
     "riesgo": "Costo de riesgo", "eficiencia": "Eficiencia (gasto/ingreso)", "ocupacion": "Ocupación",
-    "renta": "Renta por m²", "noi": "Margen NOI",
+    "renta": "Renta por m²", "noi": "Margen NOI", "fx_local": "Tipo de cambio a 12 meses",
 }
 # método de valuación -> clave del múltiplo/rendimiento objetivo que mueve el re-rating
 METODO_OBJETIVO = {"ev_ebitda": "ev_ebitda_target", "pe": "pe_target", "dividend_yield": "dividend_yield_target",
@@ -215,6 +215,12 @@ def sorteo_comun(semilla: int, i: int, commodities: list[str] | tuple = ()) -> d
     return z
 
 
+def monedas_fx(data: dict) -> list[str]:
+    """Monedas del modelo cuyo tipo de cambio necesita un choque aparte del USDMXN (que ya es uno de los comunes)."""
+    par = {(data.get("meta") or {}).get("currency", "MXN"), (data.get("market") or {}).get("price_currency", "MXN")}
+    return sorted(par - {"USD", "MXN"}) if len(par) > 1 else []
+
+
 def _sorteo_comun_desde(rng: random.Random, p: dict) -> dict[str, float]:
     """Comunes sacados del generador de la emisora (uso suelto de aplicar_choques, sin simulación conjunta)."""
     z = {k: rng.gauss(0.0, 1.0) for k in CHOQUES_COMUNES}
@@ -266,7 +272,9 @@ def _exposicion(d: dict, n: int) -> list[float] | None:
         return None
     py = [hy[-1] + k + 1 for k in range(n)]
     d0 = as_date((d.get("market") or {}).get("price_date"), "market.price_date")
-    return [0.0 if y < d0.year else (remaining_fraction(d0) if y == d0.year else 1.0) for y in py]
+    mes = mes_cierre(d.get("meta") or {})
+    y0 = fy_de(d0, mes)
+    return [0.0 if y < y0 else (remaining_fraction(d0, mes) if y == y0 else 1.0) for y in py]
 
 
 def _mapear_exp(asum: dict, key: str, f, w: list[float] | None, n: int) -> bool:
@@ -329,7 +337,7 @@ def aplicar_choques(data: dict, rng: random.Random | None, p: dict, comunes: dic
     if comunes is None:
         if rng is None:
             raise ValueError("aplicar_choques necesita `comunes` o `rng`")
-        comunes = _sorteo_comun_desde(rng, p)
+        comunes = _sorteo_comun_desde(rng, p) | {f"fx:{m}": rng.gauss(0.0, 1.0) for m in monedas_fx(data)}
     bloque = bloque if bloque is not None else bloque_modelo(data, p)
     d = copy.deepcopy(data)
     meta, asum = d.get("meta") or {}, d.setdefault("assumptions", {})
@@ -359,11 +367,14 @@ def aplicar_choques(data: dict, rng: random.Random | None, p: dict, comunes: dic
     if val.get("cap_rate") is not None:
         z["cap_rate"] = comunes["cap_rate"]
         val["cap_rate"] = _clip(float(val["cap_rate"]) + z["cap_rate"] * p["cap_rate_pb"] / 1e4, 0.03)
-    if meta.get("currency", "MXN") == "USD" and market.get("price_currency", "MXN") == "MXN":
-        base = val.get("fx_12m", "macro")
-        fx0 = macro_value("mercado.usdmxn_12m", []) if base == "macro" else float(base)
-        z["fx"] = comunes["fx"]
-        val["fx_12m"] = fx0 * _factor(p["fx_12m_rel"], z["fx"])
+    par = (meta.get("currency", "MXN"), market.get("price_currency", "MXN"))
+    if par[0] != par[1]:
+        # un choque por moneda contra el dólar, el mismo para todas las emisoras; el cruce combina los dos
+        zm = lambda m: 0.0 if m == "USD" else comunes["fx"] if m == "MXN" else comunes[f"fx:{m}"]  # noqa: E731
+        patas = sum(m != "USD" for m in par)
+        zc = (zm(par[1]) - zm(par[0])) / math.sqrt(patas)
+        z["fx" if set(par) == {"USD", "MXN"} else "fx_local"] = zc
+        val["fx_12m"] = fx_rates(meta, market, val, [])[1] * _factor(p["fx_12m_rel"] * math.sqrt(patas), zc)
 
     # ---------------------------------------------------------------- idiosincráticos
     # Cada choque operativo pesa por año con la exposición w (0 antes del año en curso, la fracción restante del año en
@@ -534,12 +545,13 @@ def simular(data: dict, n: int | None = None, semilla: int | None = None, cfg: d
     seed = semilla_comun + zlib.crc32(tk.encode())
     rng = random.Random(seed)                       # idiosincráticos de la emisora
     intentos = max(1, int(p["intentos_idiosincraticos"]))
-    coms = nombres_commodities(p)
+    coms, otras = nombres_commodities(p), monedas_fx(data)
     po_sim: list[float | None] = []
     pos, rte, ratings, zs, proy = [], [], [], [], []
     descartadas = nulas = nulas_por_comunes = 0
     for i in range(n):
-        comunes = sorteo_comun(semilla_comun, i, coms)
+        comunes = sorteo_comun(semilla_comun, i, coms) | {
+            f"fx:{m}": random.Random(f"{semilla_comun}:{i}:fx:{m}").gauss(0.0, 1.0) for m in otras}
         s = z = None
         for intento in range(intentos):
             d, z = aplicar_choques(data, rng, p, comunes, bloque)

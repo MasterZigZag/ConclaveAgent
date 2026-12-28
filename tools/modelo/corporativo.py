@@ -10,7 +10,7 @@ from __future__ import annotations
 import datetime as dt
 
 from .core import (KV, as_date, coe_rows, ntm_dividend, ModelError, Result, Row, Section, avg, blend_target, cagr, cost_of_equity, discount_schedule,
-                   div, finalize_summary, fx_rates, gordon_checks, growth, hist_series, load_config, market_block,
+                   div, finalize_summary, fx_rates, gordon_checks, growth, hist_series, load_config, market_block, mes_cierre, pais_de,
                    ntm, num, point_in_time, proj_series, projection_setup, section)
 
 
@@ -21,7 +21,7 @@ def run(data: dict) -> Result:
     warnings: list[str] = []
     hy, py = projection_setup(meta, hist)
     nh, n = len(hy), len(py)
-    ccy = meta.get("currency", "MXN")
+    ccy, pais, cierre = meta.get("currency", "MXN"), pais_de(meta, market), mes_cierre(meta)
 
     H = lambda k, req=True: hist_series(hist, k, nh, req)  # noqa: E731
     rev, ebitda, da = H("revenue"), H("ebitda"), H("d_and_a")
@@ -111,14 +111,16 @@ def run(data: dict) -> Result:
     price, d0 = market_block(market, cfg, warnings)
     target_date = d0 + dt.timedelta(days=365)
     fx_spot, fx_12m = fx_rates(meta, market, val, warnings)
-    coe = cost_of_equity(val, ccy, warnings)
+    coe = cost_of_equity(val, ccy, warnings, pais)
     ke = coe["ke"]
     kd_pre = num(val.get("cost_of_debt_pre_tax"), "valuation.cost_of_debt_pre_tax")
+    if pais != "MX" and val.get("marginal_tax_rate") is None:
+        raise ModelError("Falta 'valuation.marginal_tax_rate': fuera de México no se supone (es la tasa marginal del país, para el escudo fiscal)")
     t_marg = num(val.get("marginal_tax_rate", 0.30), "valuation.marginal_tax_rate")
     dv_ratio = num(val.get("target_debt_to_capital"), "valuation.target_debt_to_capital")
     wacc = (1 - dv_ratio) * ke + dv_ratio * kd_pre * (1 - t_marg)
     g = num(val.get("terminal_growth"), "valuation.terminal_growth")
-    gordon_checks(wacc, g, cfg, warnings, "WACC")
+    gordon_checks(wacc, g, cfg, warnings, "WACC", pais, ccy, val)
     mid = bool(val.get("mid_year", True))
 
     net_debt_0 = num(market.get("net_debt", nd[nh - 1]), "market.net_debt")
@@ -131,7 +133,7 @@ def run(data: dict) -> Result:
     if "net_debt" not in market:
         warnings.append("market.net_debt no capturado: se usa la deuda neta del último cierre anual (usa el último trimestre)")
 
-    sched = discount_schedule(d0, py, mid)
+    sched = discount_schedule(d0, py, mid, mes=cierre)
 
     def dcf(w: float, gg: float) -> dict:
         pv = [P["fcff"][i] * fr / (1 + w) ** t for i, (fr, t) in enumerate(sched)]
@@ -147,7 +149,7 @@ def run(data: dict) -> Result:
     if base["equity"] <= 0:
         warnings.append("Valor del capital DCF negativo o nulo")
 
-    dps_ntm = ntm_dividend(market, by_year("dps"), d0, "DPA")
+    dps_ntm = ntm_dividend(market, by_year("dps"), d0, "DPA", mes=cierre)
     # caja excedente (regla de la casa, 2026-12-09): la parte del valor que es caja excedente crece a su rendimiento
     # (cash_yield del primer año proyectado), no al Ke, en el paso al PO a 12 meses. Opcional: valuation.excess_cash.
     xc = num(val.get("excess_cash", 0.0), "valuation.excess_cash")
@@ -159,28 +161,28 @@ def run(data: dict) -> Result:
     xc_ps = xc / sh0
     tps = {"dcf": ((base["per_share"] - xc_ps) * (1 + ke) + xc_ps * (1 + xc_y) - dps_ntm) * fx_12m}
     mult = val.get("multiples") or {}
-    ebitda_t = ntm(by_year("ebitda"), target_date, "EBITDA")
-    eps_t = ntm(by_year("eps"), target_date, "UPA")
-    nd_t = point_in_time({y: v for y, v in zip(years, nd) if v is not None}, target_date, "deuda neta")
-    mi_t = point_in_time(by_year("mino_eq"), target_date, "minoritario")
+    ebitda_t = ntm(by_year("ebitda"), target_date, "EBITDA", mes=cierre)
+    eps_t = ntm(by_year("eps"), target_date, "UPA", mes=cierre)
+    nd_t = point_in_time({y: v for y, v in zip(years, nd) if v is not None}, target_date, "deuda neta", mes=cierre)
+    mi_t = point_in_time(by_year("mino_eq"), target_date, "minoritario", mes=cierre)
     if "minority_interest" in market and mino_eq[-1]:
         # minoritario a mercado: se proyecta con el crecimiento del valor en libros desde la fecha del balance usado
         base_mi = mino_eq[-1]
         if market.get("balance_date"):
             bd = as_date(market["balance_date"], "market.balance_date")
             try:
-                base_mi = point_in_time(by_year("mino_eq"), bd, "minoritario") or base_mi
+                base_mi = point_in_time(by_year("mino_eq"), bd, "minoritario", mes=cierre) or base_mi
             except ModelError:
                 pass
         mi_t = minority_0 * mi_t / base_mi
-    sh_t = point_in_time(by_year("sh"), target_date, "acciones")
+    sh_t = point_in_time(by_year("sh"), target_date, "acciones", mes=cierre)
     if mult.get("ev_ebitda_target") is not None:
         m = num(mult["ev_ebitda_target"], "valuation.multiples.ev_ebitda_target")
         tps["ev_ebitda"] = (m * ebitda_t - nd_t - nd_adj - mi_t + assoc - hybrid) / sh_t * fx_12m
     if mult.get("pe_target") is not None:
         tps["pe"] = num(mult["pe_target"], "valuation.multiples.pe_target") * eps_t * fx_12m
     if mult.get("dividend_yield_target") is not None:   # vehículos de distribución (FIBRA E, holdings de flujo)
-        dps_t = ntm(by_year("dps"), target_date, "DPA")
+        dps_t = ntm(by_year("dps"), target_date, "DPA", mes=cierre)
         tps["dividend_yield"] = dps_t / num(mult["dividend_yield_target"], "valuation.multiples.dividend_yield_target") * fx_12m
     tp, weights = blend_target(tps, val.get("weights"))
 
@@ -188,7 +190,7 @@ def run(data: dict) -> Result:
     price_m = price / fx_spot
     mcap_m = price_m * sh0
     ev_m = mcap_m + net_debt_0 + minority_0 - assoc + hybrid
-    ebitda_ntm, eps_ntm = ntm(by_year("ebitda"), d0, "EBITDA"), ntm(by_year("eps"), d0, "UPA")
+    ebitda_ntm, eps_ntm = ntm(by_year("ebitda"), d0, "EBITDA", mes=cierre), ntm(by_year("eps"), d0, "UPA", mes=cierre)
 
     # sensibilidad WACC x g (valor por acción hoy, moneda de cotización)
     steps = [-0.01, -0.005, 0.0, 0.005, 0.01]

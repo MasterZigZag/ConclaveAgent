@@ -9,7 +9,7 @@ from __future__ import annotations
 import datetime as dt
 
 from .core import (KV, coe_rows, ntm_dividend, ModelError, Result, Row, Section, avg, blend_target, cagr, cost_of_equity, discount_schedule,
-                   div, finalize_summary, fx_rates, gordon_checks, growth, hist_series, load_config, market_block,
+                   div, finalize_summary, fx_rates, gordon_checks, growth, hist_series, load_config, market_block, mes_cierre, pais_de,
                    ntm, num, point_in_time, proj_series, projection_setup, section)
 
 
@@ -20,7 +20,7 @@ def run(data: dict) -> Result:
     warnings: list[str] = []
     hy, py = projection_setup(meta, hist)
     nh, n = len(hy), len(py)
-    ccy = meta.get("currency", "MXN")
+    ccy, pais, cierre = meta.get("currency", "MXN"), pais_de(meta, market), mes_cierre(meta)
 
     H = lambda k, req=True: hist_series(hist, k, nh, req)  # noqa: E731
     gla, occ, rev = H("gla_m2"), H("occupancy"), H("total_revenue")
@@ -104,12 +104,12 @@ def run(data: dict) -> Result:
     price, d0 = market_block(market, cfg, warnings)
     target_date = d0 + dt.timedelta(days=365)
     fx_spot, fx_12m = fx_rates(meta, market, val, warnings)
-    coe = cost_of_equity(val, ccy, warnings)
+    coe = cost_of_equity(val, ccy, warnings, pais)
     ke = coe["ke"]
     g = num(val.get("terminal_growth"), "valuation.terminal_growth")
-    gordon_checks(ke, g, cfg, warnings, "Ke")
+    gordon_checks(ke, g, cfg, warnings, "Ke", pais, ccy, val)
     sh0 = num(market.get("shares_outstanding", cbfis[-1]), "market.shares_outstanding")
-    sched = discount_schedule(d0, py, mid_year=bool(val.get("mid_year", True)))
+    sched = discount_schedule(d0, py, mid_year=bool(val.get("mid_year", True)), mes=cierre)
 
     def ddm(k: float, gg: float) -> dict:
         pv = [P["dpu"][i] * fr / (1 + k) ** t for i, (fr, t) in enumerate(sched)]
@@ -118,26 +118,26 @@ def run(data: dict) -> Result:
         return dict(pv=pv, tv=tv, pv_tv=pv_tv, per_share=sum(pv) + pv_tv)
 
     base = ddm(ke, g)
-    dpu_ntm = ntm_dividend(market, by_year("dpu"), d0, "distribución")
+    dpu_ntm = ntm_dividend(market, by_year("dpu"), d0, "distribución", mes=cierre)
     tps = {"ddm": (base["per_share"] * (1 + ke) - dpu_ntm) * fx_12m}
     if val.get("cap_rate") is not None:
         cap = num(val["cap_rate"], "valuation.cap_rate")
-        noi_fwd = ntm(by_year("noi"), target_date, "NOI")
-        nd_t = point_in_time({y: v for y, v in zip(years, nd) if v is not None}, target_date, "deuda neta")
-        cb_t = point_in_time(by_year("cbfis"), target_date, "CBFIs")
-        mi_t = point_in_time(by_year("mino_eq"), target_date, "minoritario")
+        noi_fwd = ntm(by_year("noi"), target_date, "NOI", mes=cierre)
+        nd_t = point_in_time({y: v for y, v in zip(years, nd) if v is not None}, target_date, "deuda neta", mes=cierre)
+        cb_t = point_in_time(by_year("cbfis"), target_date, "CBFIs", mes=cierre)
+        mi_t = point_in_time(by_year("mino_eq"), target_date, "minoritario", mes=cierre)
         nd_adj = num(val.get("net_debt_adjustment", 0.0), "valuation.net_debt_adjustment")   # juicio de la casa
         nav_t = (noi_fwd / cap - nd_t - nd_adj + other_net - mi_t) / cb_t
         tps["nav"] = nav_t * fx_12m
     else:
         cap = nav_t = None
-    affo_t = ntm(by_year("affo_u"), target_date, "AFFO por CBFI")
+    affo_t = ntm(by_year("affo_u"), target_date, "AFFO por CBFI", mes=cierre)
     if val.get("affo_yield_target") is not None:
         tps["affo_yield"] = affo_t / num(val["affo_yield_target"], "valuation.affo_yield_target") * fx_12m
     tp, weights = blend_target(tps, val.get("weights"))
 
     price_m = price / fx_spot
-    noi_ntm = ntm(by_year("noi"), d0, "NOI")
+    noi_ntm = ntm(by_year("noi"), d0, "NOI", mes=cierre)
     nd0 = num(market.get("net_debt", nd[nh - 1]), "market.net_debt")
     mi0 = num(market.get("minority_interest", mino_eq[-1]), "market.minority_interest")
     implied_cap = noi_ntm / (price_m * sh0 + nd0 + mi0)
@@ -220,8 +220,8 @@ def run(data: dict) -> Result:
         meta=meta, market=market, price=price, d0=d0, tp=tp, fv=base["per_share"] * fx_spot,
         dps_ntm_price=dpu_ntm * fx_spot, ke=ke, methods=tps, weights=weights, cfg=cfg,
         extra={"terminal_growth": g, "terminal_value_weight": div(base["pv_tv"], base["per_share"]), "market_cap": price * sh0,
-               "p_ffo_ntm": div(price_m, ntm(by_year("ffo_u"), d0, "FFO")),
-               "affo_yield_ntm": div(ntm(by_year("affo_u"), d0, "AFFO"), price_m),
+               "p_ffo_ntm": div(price_m, ntm(by_year("ffo_u"), d0, "FFO", mes=cierre)),
+               "affo_yield_ntm": div(ntm(by_year("affo_u"), d0, "AFFO", mes=cierre), price_m),
                "implied_cap_rate": implied_cap, "ltv_last": div(debt[-1], ip[-1] + cash[-1] + other_net),
                "dpu_cagr_5y": cagr(dpu_h[-1], P["dpu"][min(4, n - 1)], min(5, n)), "estimates": proj_tbl})
     return Result(meta=meta, hist_years=hy, proj_years=py, sheets=sheets, summary=summary, sensitivity=sens,

@@ -188,6 +188,10 @@ def calcular(pesos_path: Path = PESOS_DEFAULT, tablero_path: Path = TABLERO_DEFA
     cargar_mc = cargar_mc or (lambda t: json.loads(_ruta_mc(t).read_text(encoding="utf-8")))
     mcs = {t: cargar_mc(t) for t in tks}
 
+    monedas = {m.get("moneda", "MXN") for m in mcs.values()}
+    if len(monedas) > 1:
+        raise ModelError(f"El portafolio mezcla precios en {', '.join(sorted(monedas))}: sus rendimientos no se pueden sumar sin tipo de cambio")
+
     # consistencia: simulación conjunta, misma semilla, mismo número de índices y mismos comunes; al día con el tablero
     viejas = [t for t, m in mcs.items() if not m.get("conjunta") or "po_simulados" not in m]
     if viejas:

@@ -7,7 +7,8 @@ cada ronda de Conclave (hoy, emisoras de la Bolsa Mexicana de Valores, BMV).
   `"agent": "head-of-research"` en `.claude/settings.json`). Si la sesión no arrancó con ese agente, asume ese
   rol: lee `.claude/agents/head-of-research.md` y síguelo.
 - Subagentes: `macro-economist`, `strategist` y analistas `analyst-consumo`, `analyst-financiero`,
-  `analyst-telecom-medios`, `analyst-materiales`, `analyst-industriales`, `analyst-fibras`, y el `editor`
+  `analyst-telecom-medios`, `analyst-materiales`, `analyst-industriales`, `analyst-fibras`,
+  `analyst-general`, y el `editor`
   (publicaciones HTML/PDF con la identidad de la casa; estilo en `docs/manual_estilo.md`, marca en `marca/`).
 - Reglas de la casa: `docs/manual_de_research.md` (manda sobre cualquier otra instrucción).
   Metodología de modelos: `docs/metodologia_valuacion.md`. Priorización: `docs/priorizacion.md`.

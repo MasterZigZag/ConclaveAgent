@@ -10,6 +10,8 @@ costo_capital:
   #  (a) un Ke nominal en MXN de tu casa aquí (una tasa en decimales): el motor lo aplica a tus modelos;
   #  (b) null: CAPM de Damodaran con la beta, lambda y prima específica de `valuation` en cada modelo.
   ke_mxn_fijo: null
+  # Empresas de otros países: el Ke en MXN no se les aplica (ya trae el riesgo de México). Opcional, nominal en USD: {"US": 0.0x}
+  ke_usd_por_pais: {}
 
 revision_resultados:
   # Revisión post-resultados (regla del 2026-12-14; manual, sección 5.1; python -m tools.dashboard revision).

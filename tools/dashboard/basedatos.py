@@ -197,7 +197,7 @@ CREATE VIEW v_historial_po AS
 
 CREATE VIEW v_tablero AS
     SELECT e.ticker, e.nombre_corto, e.sector, v.recomendacion, v.precio, v.precio_objetivo,
-           v.potencial, v.rend_total_esperado, v.fecha_modelo
+           v.potencial, v.rend_total_esperado, v.fecha_modelo, e.moneda_precio
     FROM valuacion v JOIN emisoras e USING (ticker);
 """
 
