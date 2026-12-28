@@ -90,7 +90,8 @@ se queda en ramas de sesión sin integrar, la siguiente sesión arranca con una 
   (`python -m tools.estado_sesion`; córrelo a mano si no aparece). Si avisa que hay ramas remotas con
   commits que no tienes, **intégralas antes de cualquier trabajo sustantivo** (avance lineal:
   `git merge --ff-only origin/<rama>`; si divergen, `git merge` y resuelve) o confirma con el usuario que
-  se descartan. Nunca describas la cobertura, el tablero o el pipeline sin haber hecho esto.
+  se descartan (excepción: en la sesión programada del modo automático mandan las reglas de `python -m tools.consenso turno`, que
+  parte de la rama principal sin integrar otras ramas ni pedir visto bueno). Nunca describas la cobertura, el tablero o el pipeline sin haber hecho esto.
 - **Al cerrar una ola o un bloque de trabajo aprobado:** además del push a tu rama de sesión, propón al
   usuario integrar en la rama por defecto (avance rápido, sin reescribir historia) para que la próxima sesión
   arranque al día. Las ramas de trabajo en curso que no deben integrarse aún se anotan en `research/pipeline.md`.

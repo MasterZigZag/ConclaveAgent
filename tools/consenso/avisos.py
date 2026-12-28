@@ -18,12 +18,13 @@ from pathlib import Path
 
 import yaml
 
-from . import REPO_ROOT, ErrorConsenso, cargar_ronda, huella_ronda, ruta_modelo
+from . import REPO_ROOT, ErrorConsenso, _equipo, cargar_ronda, huella_ronda, ruta_modelo
 
 URL = "https://github.com/MasterZigZag/conclave-public.git"
 RAMA, REF = "main", "refs/conclave/publico"
 ID_RONDA = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,15}")
-SITUACIONES = ("pendiente", "en_proceso", "entregada", "no_participa")
+MODOS = ("automatico", "manual")
+SITUACIONES = ("pendiente", "en_proceso", "entregada", "no_participa", "bloqueada")
 MAX_ARCHIVO = 2_000_000
 
 
@@ -76,6 +77,25 @@ def avisos(casa: Path = REPO_ROOT) -> list[dict]:
 
 
 # --------------------------------------------------------------------------- estado de la casa
+
+def modo(casa: Path = REPO_ROOT) -> str:
+    """`automatico` si la casa aceptó trabajar sola en las rondas; `manual` si no lo dice o el valor no es válido."""
+    m = str(_equipo(casa).get("modo_trabajo") or "").strip()
+    return m if m in MODOS else "manual"
+
+
+def cambiar_modo(nuevo: str, casa: Path = REPO_ROOT) -> None:
+    if nuevo not in MODOS:
+        raise ErrorConsenso(f"modo no válido: {nuevo} (usa {' o '.join(MODOS)})")
+    _equipo(casa)
+    p = casa / "research" / "equipo.yaml"
+    texto = p.read_text(encoding="utf-8")
+    linea = f"modo_trabajo: {nuevo}"
+    texto, n = re.subn(r"(?m)^modo_trabajo:[ \t]*[^\s#]*", linea, texto)
+    if not n:
+        texto = texto.rstrip("\n") + f"\n{linea}\n"
+    p.write_text(texto, encoding="utf-8")
+
 
 def ruta_estado(casa: Path = REPO_ROOT) -> Path:
     return casa / "research" / "consenso" / "estado.yaml"
@@ -194,10 +214,12 @@ def titulo_issue(a: dict) -> str:
     return f"[Conclave {a['id']}] {a['titulo']}"
 
 
-def cuerpo_issue(a: dict) -> str:
+def cuerpo_issue(a: dict, automatico: bool = False) -> str:
     pasos = (f"\n\nPara empezar: `python -m tools.consenso traer {a['ronda']}` y sigue `rondas/{a['ronda']}/LEEME.md`."
              if a["tipo"] == "ronda_abierta" and a["ronda"] else "")
-    return f"{a['texto']}{pasos}\n\nEste aviso no arranca a ningún agente: decide tú si tu casa participa.\n"
+    cierre = ("Tu casa está en modo automático: tu agente lo toma en su próxima sesión programada. Para detenerlo: "
+              "`python -m tools.consenso modo manual`." if automatico else "Tu casa está en modo manual: decide tú si participa.")
+    return f"{a['texto']}{pasos}\n\n{cierre}\n"
 
 
 def abrir_issues(casa: Path = REPO_ROOT) -> list[str]:
@@ -207,11 +229,12 @@ def abrir_issues(casa: Path = REPO_ROOT) -> list[str]:
         if r.returncode:
             raise ErrorConsenso(f"gh: {r.stderr.strip()}")
         return r.stdout
+    solo = modo(casa) == "automatico" if (casa / "research" / "equipo.yaml").exists() else False
     ya = [i["title"] for i in json.loads(gh("issue", "list", "--state", "all", "--limit", "1000", "--json", "title"))]
     nuevos = []
     for a in pendientes(casa):
         if any(t.startswith(f"[Conclave {a['id']}]") for t in ya):
             continue
-        gh("issue", "create", "--title", titulo_issue(a), "--body", cuerpo_issue(a))
+        gh("issue", "create", "--title", titulo_issue(a), "--body", cuerpo_issue(a, solo))
         nuevos.append(titulo_issue(a))
     return nuevos

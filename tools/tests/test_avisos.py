@@ -199,3 +199,61 @@ def test_archivos_rotos_dicen_que_corregir(mundo):
     canal.ruta_estado(casa).write_text("rondas: [a", encoding="utf-8")
     with pytest.raises(c.ErrorConsenso, match="estado.yaml no se puede leer"):
         canal.leer_estado(casa)
+
+
+def test_turno_solo_trabaja_en_modo_automatico_y_reparte_el_trabajo(mundo, monkeypatch):
+    _, casa, _ = mundo
+    _plantilla(casa)
+    alta.iniciar("Alfa", "codex", "openai", "m", casa=casa)
+    assert canal.modo(casa) == "manual" and alta.turno(casa)[0] is False
+    assert "manual" in canal.cuerpo_issue(canal.avisos(casa)[0])
+    canal.cambiar_modo("automatico", casa)
+    canal.cambiar_modo("automatico", casa)
+    texto = (casa / "research" / "equipo.yaml").read_text(encoding="utf-8")
+    assert texto.count("modo_trabajo") == 1 and yaml.safe_load(texto)["nombre"] == "Alfa"
+    hay, que = alta.turno(casa)
+    assert hay and "traer T1" in "\n".join(que) and "vuelve a correr" in "\n".join(que)
+    canal.traer("T1", casa)
+    monkeypatch.setattr(alta, "verificar", lambda *a, **k: {f"E{i}": {"estado": "sin_modelo", "problemas": [], "resumen": None} for i in range(5)})
+    assert alta._cupo(casa, "T1", "2026-01-22", "2026-01-01") == 1
+    assert alta._cupo(casa, "T1", "2026-01-22", "2026-01-19") == 3        # 2 días útiles para 5
+    assert alta._cupo(casa, "T1", "2026-01-22", "2026-01-22") == 5
+    canal.anotar("T1", "DEMO", "no_participa", None, casa)
+    monkeypatch.setattr(alta, "_por_subir", lambda *a: None)
+    hay, que = alta.turno(casa)
+    assert not hay and que[0].startswith("SIN TRABAJO")
+    with pytest.raises(c.ErrorConsenso):
+        canal.cambiar_modo("siempre", casa)
+    (casa / "research" / "equipo.yaml").write_text("id: alfa\nmodo_trabajo: [raro]\n", encoding="utf-8")
+    assert canal.modo(casa) == "manual"
+
+
+def test_una_emisora_bloqueada_no_frena_y_cerca_del_cierre_se_envia_lo_listo(mundo, monkeypatch):
+    _, casa, aviso = mundo
+    _plantilla(casa)
+    alta.iniciar("Alfa", "codex", "openai", "m", casa=casa, modo="automatico")
+    canal.traer("T1", casa)
+    ok = {"estado": "ok", "problemas": [], "resumen": {"target_price": 10.0, "rating": "COMPRA"}}
+    mala = {"estado": "con_problemas", "problemas": ["p"], "resumen": None}
+    ver = {"UNO": ok, "DEMO": mala, "TRES": mala | {"problemas": ["p", "q"]}}
+    real = alta.cargar_ronda
+    monkeypatch.setattr(alta, "cargar_ronda", lambda *a: real(*a) | {"emisoras": [{"ticker": t, "sector": "consumo"} for t in ver]})
+    monkeypatch.setattr(alta, "verificar", lambda r, o, c_, ts: {t: ver[t] for t in ts})
+    monkeypatch.setattr(alta, "huella_ronda", lambda r: aviso["huella"])
+    monkeypatch.setattr(alta, "ruta_modelo", lambda *a: casa / "m.yaml")
+    monkeypatch.setattr(alta, "ruta_aparte", lambda *a: casa)
+    monkeypatch.setattr(alta, "_por_subir", lambda *a: None)
+    monkeypatch.setattr(alta, "_dias", lambda *a: 10)
+    assert "trabaja en DEMO" in alta.siguiente(casa)[0]
+    canal.anotar("T1", "DEMO", "bloqueada", "falta el informe", casa)
+    assert "trabaja en TRES" in alta.siguiente(casa)[0]
+    monkeypatch.setattr(alta, "_dias", lambda *a: 2)
+    assert "por cerrar" in alta.siguiente(casa)[0] and "--emisoras UNO" in alta.siguiente(casa)[1][0]
+    envio = {"corrida": {"hash_paquete_insumos": f"T1:{aviso['huella']}"}, "emisoras": [{"ticker": "UNO", "target_price": 10.0, "rating": "COMPRA"}]}
+    monkeypatch.setattr(alta, "ultimo_envio", lambda *a: (envio, None))
+    assert "trabaja en TRES" in alta.siguiente(casa)[0]           # enviado lo listo, sigue con lo que falta
+    ver["TRES"] = ok
+    assert "--emisoras UNO,TRES" in alta.siguiente(casa)[1][0]
+    envio["emisoras"].append({"ticker": "TRES", "target_price": 10.0, "rating": "COMPRA"})
+    hay, que = alta.turno(casa)
+    assert not hay and "ya está en GitHub" in que[0] and "Bloqueadas: DEMO" in alta.siguiente(casa)[1][-1]

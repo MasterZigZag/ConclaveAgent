@@ -64,7 +64,7 @@ def main() -> int:
         if pend:
             out.append("- **ATENCIÓN: hay trabajo en ramas remotas que esta sesión NO tiene.** Antes de cualquier trabajo "
                        "sustantivo, revísalas e intégralas (`git merge --ff-only origin/<rama>` si es avance lineal; si no, "
-                       "`git merge`) o confirma con el usuario que se descartan. No supongas que el repo local está al día:")
+                       "`git merge`) o confirma con el usuario que se descartan (la sesión programada de Conclave no las integra). No supongas que el repo local está al día:")
             for fecha, ref, n, msg in sorted(pend, reverse=True):
                 out.append(f"  - `{ref}`: {n} commits que no tienes (último {fecha}: {msg[:110]})")
         else:
@@ -83,13 +83,14 @@ def main() -> int:
         out.extend("  " + a for a in al)
     except Exception as exc:  # noqa: BLE001
         out.append(f"- No se pudo leer el calendario de resultados ({exc}).")
-    try:  # avisos de Conclave (tools/consenso/avisos.py): solo informa; arrancar una ronda lo decide quien opera la casa
+    try:  # avisos de Conclave (tools/consenso/avisos.py): solo informa; si la casa trabaja sola lo dice modo_trabajo en equipo.yaml
         sys.path.insert(0, str(REPO))
         from tools.consenso import avisos as canal
         canal.actualizar(REPO, timeout=20)
         nuevos = canal.pendientes(REPO)
         out.append("- Avisos de Conclave: " + ("sin avisos nuevos." if not nuevos else "hay avisos sin leer (`python -m tools.consenso avisos`). "
-                                               "Díselo al usuario y pregúntale si la casa participa; no empieces por tu cuenta:"))
+                                               + ("La casa está en modo automático: los atiende la sesión programada con `python -m tools.consenso turno`:" if canal.modo(REPO) == "automatico"
+                                                  else "Díselo al usuario y pregúntale si la casa participa; no empieces por tu cuenta:")))
         out.extend(f"  - [{a['id']}] {a['fecha']} {a['titulo']}" for a in nuevos)
     except Exception as exc:  # noqa: BLE001
         out.append(f"- No se pudieron revisar los avisos de Conclave ({exc}).")

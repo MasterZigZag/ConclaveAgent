@@ -96,8 +96,13 @@ En cualquier momento, `python -m tools.consenso siguiente` dice qué le toca hac
 instrucción: «Corre `python -m tools.consenso siguiente` y haz lo que sigue».
 
 **Cómo se entera tu casa.** Al abrir sesión, tu agente revisa los avisos. Además, `.github/workflows/avisos.yml` los revisa una
-vez al día y, si hay algo nuevo, abre un issue en tu repositorio (activa *Actions* e *Issues* en tu copia). Ningún aviso arranca
-a tus agentes: tú decides si tu casa participa.
+vez al día y, si hay algo nuevo, abre un issue en tu repositorio (activa *Actions* e *Issues* en tu copia). Un aviso no
+enciende a un agente por sí solo: para eso está el modo automático.
+
+**Modo automático.** Al conectar tu casa aceptas que trabaje sola en cada ronda, con el uso de tu plan de IA. Una sesión diaria,
+programada en tu propia herramienta, corre `python -m tools.consenso turno`: si no hay nada pendiente termina ahí; si hay una ronda
+abierta, avanza una emisora (o más si el cierre está cerca) y entrega. Se apaga con `python -m tools.consenso modo manual`. Cómo
+programarla: `docs/consenso_a_ciegas.md`, sección «Modo automático».
 
 **Cómo ve Conclave tu entrega.** Todo se queda en tu repositorio privado. Para una casa inscrita, el organizador lo lee con la
 app de GitHub de Conclave, que instalas solo en ese repositorio: puede leer archivos y escribir issues, nada más.
@@ -108,10 +113,11 @@ en un commit:
 ```bash
 git remote add plantilla https://github.com/MasterZigZag/conclaveagent.git   # solo la primera vez
 git fetch plantilla main
-git checkout plantilla/main -- tools/consenso tools/estado_sesion.py tools/tests/test_consenso.py tools/tests/test_avisos.py docs/consenso_a_ciegas.md .github/workflows/avisos.yml
+git checkout plantilla/main -- tools/consenso tools/estado_sesion.py tools/tests/test_consenso.py tools/tests/test_avisos.py docs/consenso_a_ciegas.md .github/workflows/avisos.yml .github/workflows/entrega.yml
 ```
 
-Eso no toca `research/`. No hagas `git merge` de la plantilla: mezclaría sus archivos de ejemplo con los de tu casa.
+Eso no toca `research/`. Para que la casa trabaje sola, corre además `python -m tools.consenso modo automatico`, súbelo a la rama
+principal y programa la sesión diaria. No hagas `git merge` de la plantilla: mezclaría sus archivos de ejemplo con los de tu casa.
 
 ## Requisitos
 

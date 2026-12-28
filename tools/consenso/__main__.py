@@ -46,6 +46,10 @@ def main(argv=None) -> int:
     p.add_argument("--proveedor", required=True, help="proveedor del modelo de IA")
     p.add_argument("--modelo", required=True, help="modelo de IA que de verdad corre tus agentes")
     p.add_argument("--id", help="identificador corto y único; por defecto sale del nombre")
+    p.add_argument("--modo", choices=canal.MODOS, default="manual", help="automatico: la casa trabaja sola en cada ronda (la persona debe aceptarlo)")
+    p = sub.add_parser("modo", help="Muestra o cambia si la casa trabaja sola en las rondas")
+    p.add_argument("nuevo", nargs="?", choices=canal.MODOS)
+    sub.add_parser("turno", help="Para la sesión programada: dice si hay trabajo y cuánto toca hoy; no cambia nada")
     sub.add_parser("siguiente", help="Dice qué le toca hacer ahora a tu casa; no cambia nada")
     sub.add_parser("rondas", help="Rondas disponibles en este repositorio")
     for nombre, ayuda in (("bajar", "Instala modelos base e insumos de la ronda (no sobrescribe)"),
@@ -72,9 +76,19 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     try:
         if a.cmd == "iniciar":
-            d = alta.iniciar(a.nombre, a.herramienta, a.proveedor, a.modelo, a.id)
+            d = alta.iniciar(a.nombre, a.herramienta, a.proveedor, a.modelo, a.id, modo=a.modo)
             print(f"Listo: {d['nombre']} (id {d['id']}). Haz commit y push, e instala la app de Conclave solo en este repositorio:\n  {alta.APP}")
             print("Después corre: python -m tools.consenso siguiente")
+        elif a.cmd == "modo":
+            if a.nuevo:
+                canal.cambiar_modo(a.nuevo)
+            print(f"Modo de trabajo: {canal.modo()}" + (" (haz commit y push a la rama principal)." if a.nuevo else "."))
+            if a.nuevo == "automatico":
+                print("Falta programar la sesión diaria en tu herramienta: docs/consenso_a_ciegas.md, sección «Modo automático».")
+        elif a.cmd == "turno":
+            if canal.modo() == "automatico":     # aquí no se sigue con una copia vieja: sin avisos frescos no hay turno
+                canal.actualizar()
+            print("\n".join(alta.turno()[1]))
         elif a.cmd == "siguiente":
             if (_equipo(REPO_ROOT).get("id") or ID_PLANTILLA) != ID_PLANTILLA:
                 try:

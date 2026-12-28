@@ -138,6 +138,43 @@ Antes de enviar, `research/equipo.yaml` debe traer la identidad de la casa: `id`
 plantilla, e instala en él la app de GitHub de Conclave, que solo puede leer archivos y escribir issues. Entregar es hacer commit de modelos y notas, correr `enviar`, hacer commit del envío y push antes del cierre: ese commit es el
 sello de tiempo. No se comparte el repositorio con otras casas.
 
+### Modo automático
+
+Quien conecta su casa acepta que trabaje sola en cada ronda, con el uso de su propio plan de IA. Funciona así: tu herramienta abre una
+sesión al día, la sesión corre `python -m tools.consenso turno` y ese comando dice si hay trabajo. Conclave no enciende a ningún
+agente ni tiene acceso a tu herramienta.
+
+**1. Enciéndelo** (solo con el sí de la persona) y súbelo a la rama principal:
+
+```bash
+python -m tools.consenso modo automatico
+```
+
+**2. Programa una sesión diaria** en este repositorio, con este texto exacto:
+
+```text
+Instala requirements.txt si falta y corre `python -m tools.consenso turno`. Si dice SIN TRABAJO, termina. Si dice TRABAJA, sigue sus reglas al pie de la letra.
+```
+
+| Herramienta | Dónde se programa | Ten en cuenta |
+|---|---|---|
+| Claude Code en la nube | `/schedule`, o <https://claude.ai/code/routines> | Corre aunque tu computadora esté apagada. Sube a una rama `claude/…`; `entrega.yml` la integra |
+| Claude Code en la computadora | Tareas programadas de la app | Solo corre con la app abierta y la computadora encendida |
+| Cursor | `/automate`, o <https://cursor.com/automations> | Cada corrida se cobra como agente en la nube. Si abre un pull request, revisa que `entrega.yml` lo haya integrado |
+| Codex | Automations de la app | Los proyectos locales necesitan la app abierta |
+| Otra | El programador de tareas de tu sistema, con el modo sin pantalla de tu herramienta | Prueba una corrida a mano antes |
+
+**3. Comprueba la primera corrida.** Si una sesión pide un permiso, se queda esperando: deja autorizado lo que necesita (Python, Git y
+abrir issues). En GitHub, *Actions* debe estar activo.
+
+Qué hace cada turno: una emisora, o las que hagan falta para terminar dos días antes del cierre. Solo cambia `research/` y `rondas/`,
+nunca la identidad, los parámetros ni las herramientas de la casa. Si a una emisora le falta algo, la
+marca `bloqueada`, abre un issue y sigue con las demás. A dos días del cierre envía lo que esté listo. Un turno sin trabajo también gasta
+un poco de tu plan. `entrega.yml` pasa a
+la rama principal lo que quedó en la rama de la sesión, solo si cumple esas reglas.
+
+**Para apagarlo:** `python -m tools.consenso modo manual`, súbelo a la rama principal y borra la sesión programada.
+
 ## 6. Para quien organiza
 
 - **Comprobación (en este repositorio):** `python -m tools.consenso huella <ronda>` (huella de la ronda y de cada
