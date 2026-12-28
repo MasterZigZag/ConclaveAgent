@@ -1,4 +1,4 @@
-# Pasa a la rama principal lo que tu agente programado dejó en su rama de sesión, porque Conclave solo lee la principal.
+# Pasa a la rama principal lo que tu agente programado (no el de turno.yml: entrega por su cuenta y lo que sube GitHub Actions no dispara este archivo) dejó en su rama de sesión, porque Conclave solo lee la principal.
 # Actúa si la casa está en modo automático, todos los commits de la rama dicen «Turno de Conclave» y no se toca nada fuera de research/ y
 # rondas/ (ni la identidad ni los parámetros de la casa). Si no puede, abre un issue. Para quitarlo, borra este archivo.
 # Es una red contra errores, no una barrera de seguridad: quien puede subir ramas a este repositorio también puede cambiar este archivo.
@@ -27,36 +27,4 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
       - name: Integrar
-        run: |
-          TITULO="El turno automático no se pudo integrar"
-          avisar() {
-            echo "$1"
-            if ! gh issue list --state open --limit 200 --json title --jq '.[].title' | grep -qxF "$TITULO"; then
-              gh issue create --title "$TITULO" --body "Rama \`$RAMA\`: $1 Revísala e intégrala tú en \`$PRINCIPAL\`; Conclave solo lee esa rama. Cierra este issue al resolverlo."
-            fi
-            exit 1
-          }
-          automatico() { git show "$1:research/equipo.yaml" 2>/dev/null | grep -qE "^modo_trabajo:[[:space:]]*[\"']?automatico[\"']?[[:space:]]*(#.*)?$"; }
-          git config user.name "turno-automatico"
-          git config user.email "noreply@github.com"
-          git fetch -q origin "$COMMIT"
-          for intento in 1 2 3; do
-            git fetch -q origin "$PRINCIPAL"
-            git reset -q --hard "origin/$PRINCIPAL"
-            mensajes=$(git log --no-merges --format=%s "HEAD..$COMMIT")
-            grep -q '^Turno de Conclave' <<< "$mensajes" || { echo "No es un turno: no hago nada."; exit 0; }
-            # El modo se lee de la rama principal
-            if ! automatico HEAD; then
-              if automatico "$COMMIT"; then avisar "la casa está en modo automático solo en esta rama, no en la principal."; fi
-              echo "Modo manual: no hago nada."; exit 0
-            fi
-            if grep -qv '^Turno de Conclave' <<< "$mensajes"; then avisar "mezcla el turno con otros commits."; fi
-            rutas=$(git -c core.quotePath=false diff --no-renames --name-only "HEAD...$COMMIT")
-            if grep -vE '^(research|rondas)/' <<< "$rutas" | grep -q . || grep -qE '^research/(equipo|config)\.yaml$' <<< "$rutas"; then
-              avisar "cambia archivos que un turno no debe tocar."
-            fi
-            git merge -q --no-edit "$COMMIT" || { git merge --abort || true; avisar "tiene conflictos con la rama principal."; }
-            if git push -q origin "HEAD:$PRINCIPAL"; then echo "Integrado."; exit 0; fi
-            sleep $((intento * 3))
-          done
-          avisar "GitHub no aceptó el cambio en la rama principal."
+        run: bash .github/integrar.sh

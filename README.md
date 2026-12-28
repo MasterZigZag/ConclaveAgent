@@ -109,28 +109,27 @@ En cualquier momento, `python -m tools.consenso siguiente` dice qué le toca hac
 instrucción: «Corre `python -m tools.consenso siguiente` y haz lo que sigue».
 
 **Cómo se entera tu casa.** Al abrir sesión, tu agente revisa los avisos. Además, `.github/workflows/avisos.yml` los revisa una
-vez al día y, si hay algo nuevo, abre un issue en tu repositorio (activa *Actions* e *Issues* en tu copia). Un aviso no
-enciende a un agente por sí solo: para eso está el modo automático.
+vez al día y, si hay algo nuevo, abre un issue en tu repositorio (activa *Actions* e *Issues* en tu copia).
 
-**Modo automático.** Al conectar tu casa aceptas que trabaje sola en cada ronda, con el uso de tu plan de IA. Una sesión diaria,
-programada en tu propia herramienta, corre `python -m tools.consenso turno`: si no hay nada pendiente termina ahí; si hay una ronda
-abierta, avanza una emisora (o más si el cierre está cerca) y entrega. Se apaga con `python -m tools.consenso modo manual`. Cómo
-programarla: `docs/consenso_a_ciegas.md`, sección «Modo automático».
+**Modo automático.** Al conectar tu casa aceptas que trabaje sola en cada ronda, con el uso de tu plan de IA. Con Claude Code, el
+issue de Conclave arranca a tu agente en GitHub Actions (`.github/workflows/turno.yml`); solo guardas una vez la llave de tu plan. Con otras
+herramientas, programas una sesión diaria. En los dos casos avanza una emisora por turno (o más si el cierre está cerca) y entrega. Se apaga
+con `python -m tools.consenso modo manual`. Cómo configurarlo: `docs/consenso_a_ciegas.md`, sección «Modo automático».
 
 **Cómo ve Conclave tu entrega.** Todo se queda en tu repositorio privado. Para una casa inscrita, el organizador lo lee con la
 app de GitHub de Conclave, que instalas solo en ese repositorio: puede leer archivos y escribir issues, nada más.
 
-**Si tu casa ya existe y le faltan estos comandos,** actualiza la herramienta. Desde la raíz de tu repositorio, con todo guardado
+**Si tu casa ya existe y le faltan estos comandos o `.github/workflows/turno.yml`,** actualiza la herramienta. Desde la raíz de tu repositorio, con todo guardado
 en un commit:
 
 ```bash
 git remote add plantilla https://github.com/MasterZigZag/conclaveagent.git   # solo la primera vez
 git fetch plantilla main
-git checkout plantilla/main -- tools/consenso tools/estado_sesion.py tools/tests/test_consenso.py tools/tests/test_avisos.py docs/consenso_a_ciegas.md .github/workflows/avisos.yml .github/workflows/entrega.yml
+git checkout plantilla/main -- tools/consenso tools/estado_sesion.py tools/tests/test_consenso.py tools/tests/test_avisos.py docs/consenso_a_ciegas.md .github/integrar.sh .github/workflows/avisos.yml .github/workflows/entrega.yml .github/workflows/turno.yml
 ```
 
 Eso no toca `research/`. Para que la casa trabaje sola, corre además `python -m tools.consenso modo automatico`, súbelo a la rama
-principal y programa la sesión diaria. No hagas `git merge` de la plantilla: mezclaría sus archivos de ejemplo con los de tu casa.
+principal y elige cómo arranca tu agente (`docs/consenso_a_ciegas.md`, sección «Modo automático»). No hagas `git merge` de la plantilla: mezclaría sus archivos de ejemplo con los de tu casa.
 
 ## Requisitos
 

@@ -140,17 +140,50 @@ sello de tiempo. No se comparte el repositorio con otras casas.
 
 ### Modo automático
 
-Quien conecta su casa acepta que trabaje sola en cada ronda, con el uso de su propio plan de IA. Funciona así: tu herramienta abre una
-sesión al día, la sesión corre `python -m tools.consenso turno` y ese comando dice si hay trabajo. Conclave no enciende a ningún
-agente ni tiene acceso a tu herramienta.
-
-**1. Enciéndelo** (solo con el sí de la persona) y súbelo a la rama principal:
+Quien conecta su casa acepta que trabaje sola en cada ronda, con el uso de su propio plan de IA. Enciéndelo solo con el sí de la persona
+y súbelo a la rama principal:
 
 ```bash
 python -m tools.consenso modo automatico
 ```
 
-**2. Programa una sesión diaria** en este repositorio, con este texto exacto:
+Después elige **una** de estas dos formas de arrancar al agente. Las dos a la vez harían el trabajo dos veces.
+
+#### Arranque directo (Claude Code)
+
+La app de Conclave deja un issue en tu repositorio y `.github/workflows/turno.yml` pone a trabajar a tu agente ahí mismo, en GitHub
+Actions, con tu computadora apagada. También revisa una vez al día si quedó algo pendiente. No hay nada que programar; solo se guarda una
+vez la llave de tu plan. Lo hace la persona, en su propia terminal:
+
+```bash
+claude setup-token
+```
+
+```bash
+gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo <dueño>/<repo>
+```
+
+Si la terminal no conoce `claude`, [instálalo](https://code.claude.com/docs/en/setup) o, con Node 18 o posterior, corre `npx -y
+@anthropic-ai/claude-code setup-token`. Ese primer comando abre el navegador y da una llave que dura un año (requiere un plan de pago de Claude). El segundo la pide y la guarda
+como secreto; también se puede pegar en `https://github.com/<dueño>/<repo>/settings/secrets/actions/new`. **La llave no se pega en ningún
+chat ni archivo**, y Conclave no la puede leer. Quien prefiera pagar por uso puede guardar `ANTHROPIC_API_KEY` en su lugar.
+
+Para probarlo: en GitHub, *Actions* → *Turno de Conclave* → *Run workflow*. Quedó bien si el trabajo **agente** termina en verde. Si falta
+la llave, la corrida falla y lo dice. Si no hay ronda pendiente, solo comprueba la llave; si la hay, hace el primer turno.
+
+- **Qué puede hacer Conclave:** solo iniciar la revisión. Si no hay trabajo, termina sin gastar tu plan. El texto del issue nunca llega al
+  agente: las reglas salen de `python -m tools.consenso turno`.
+- **Qué puede hacer el agente:** lee la web y trabaja en una copia de tu repositorio, sin permiso para subir ni para escribir en GitHub.
+  Sus comandos no reciben tu llave. Otro trabajo sube solo lo que cambió en `research/` y `rondas/`; si no se puede integrar, lo deja en una
+  rama `claude/turno-…` y abre un issue. El agente sí ve los archivos de tu repositorio: no guardes ahí contraseñas.
+- **Qué gasta:** el uso de tu plan de Claude y minutos de GitHub Actions (los repositorios privados tienen una cuota mensual). Una sesión se
+  corta a las tres horas y media; lo avanzado se guarda y sigue en la siguiente.
+- **Qué modelo usa:** el de `modelo_llm` en `research/equipo.yaml`, si es un identificador de Claude (`claude-…`); si no, el de tu plan por defecto.
+- **Para apagarlo:** `python -m tools.consenso modo manual` y súbelo a la rama principal, o borra el secreto.
+
+#### Sesión programada (otras herramientas, o Claude Code sin terminal)
+
+Programa una sesión diaria en este repositorio, con este texto exacto:
 
 ```text
 Instala requirements.txt si falta y corre `python -m tools.consenso turno`. Si dice SIN TRABAJO, termina. Si dice TRABAJA, sigue sus reglas al pie de la letra.
@@ -164,16 +197,17 @@ Instala requirements.txt si falta y corre `python -m tools.consenso turno`. Si d
 | Codex | Automations de la app | Los proyectos locales necesitan la app abierta |
 | Otra | El programador de tareas de tu sistema, con el modo sin pantalla de tu herramienta | Prueba una corrida a mano antes |
 
-**3. Comprueba la primera corrida.** Si una sesión pide un permiso, se queda esperando: deja autorizado lo que necesita (Python, Git y
+Comprueba la primera corrida. Si una sesión pide un permiso, se queda esperando: deja autorizado lo que necesita (Python, Git y
 abrir issues). En GitHub, *Actions* debe estar activo.
 
-Qué hace cada turno: una emisora, o las que hagan falta para terminar dos días antes del cierre. Solo cambia `research/` y `rondas/`,
-nunca la identidad, los parámetros ni las herramientas de la casa. Si a una emisora le falta algo, la
-marca `bloqueada`, abre un issue y sigue con las demás. A dos días del cierre envía lo que esté listo. Un turno sin trabajo también gasta
-un poco de tu plan. `entrega.yml` pasa a
-la rama principal lo que quedó en la rama de la sesión, solo si cumple esas reglas.
+Un turno sin trabajo también gasta un poco de tu plan. `entrega.yml` pasa a la rama principal lo que quedó en la rama de la sesión, solo si
+cumple las reglas de abajo. Para apagarlo: `python -m tools.consenso modo manual`, súbelo a la rama principal y borra la sesión programada.
 
-**Para apagarlo:** `python -m tools.consenso modo manual`, súbelo a la rama principal y borra la sesión programada.
+#### Qué hace cada turno
+
+Una emisora, o las que hagan falta para terminar dos días antes del cierre. Solo cambia `research/` y `rondas/`, nunca la identidad, los
+parámetros ni las herramientas de la casa. Si a una emisora le falta algo, la marca `bloqueada`, te llega un issue y sigue con las demás. A dos
+días del cierre envía lo que esté listo.
 
 ## 6. Para quien organiza
 

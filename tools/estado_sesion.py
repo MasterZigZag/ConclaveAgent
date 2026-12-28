@@ -89,7 +89,7 @@ def main() -> int:
         canal.actualizar(REPO, timeout=20)
         nuevos = canal.pendientes(REPO)
         out.append("- Avisos de Conclave: " + ("sin avisos nuevos." if not nuevos else "hay avisos sin leer (`python -m tools.consenso avisos`). "
-                                               + ("La casa está en modo automático: los atiende la sesión programada con `python -m tools.consenso turno`:" if canal.modo(REPO) == "automatico"
+                                               + ("La casa está en modo automático: los atiende la sesión automática (GitHub Actions o la programada) con `python -m tools.consenso turno`:" if canal.modo(REPO) == "automatico"
                                                   else "Díselo al usuario y pregúntale si la casa participa; no empieces por tu cuenta:")))
         out.extend(f"  - [{a['id']}] {a['fecha']} {a['titulo']}" for a in nuevos)
     except Exception as exc:  # noqa: BLE001

@@ -214,21 +214,47 @@ def titulo_issue(a: dict) -> str:
     return f"[Conclave {a['id']}] {a['titulo']}"
 
 
-def cuerpo_issue(a: dict, automatico: bool = False) -> str:
+def cuerpo_issue(a: dict, automatico: bool | None = None) -> str:
     pasos = (f"\n\nPara empezar: `python -m tools.consenso traer {a['ronda']}` y sigue `rondas/{a['ronda']}/LEEME.md`."
              if a["tipo"] == "ronda_abierta" and a["ronda"] else "")
-    cierre = ("Tu casa está en modo automático: tu agente lo toma en su próxima sesión programada. Para detenerlo: "
-              "`python -m tools.consenso modo manual`." if automatico else "Tu casa está en modo manual: decide tú si participa.")
+    si = "tu agente lo toma solo. Para detenerlo: `python -m tools.consenso modo manual` y súbelo a la rama principal."
+    cierre = (f"Si tu casa está en modo automático, {si} Si está en modo manual, decide tú si participa." if automatico is None else
+              f"Tu casa está en modo automático: {si}" if automatico else "Tu casa está en modo manual: decide tú si participa.")
     return f"{a['texto']}{pasos}\n\n{cierre}\n"
+
+
+def _gh(casa: Path, *args: str) -> str:
+    r = subprocess.run(["gh", *args], cwd=casa, capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        raise ErrorConsenso(f"gh: {r.stderr.strip()}")
+    return r.stdout
+
+
+def bloqueadas(casa: Path = REPO_ROOT, issues: bool = False) -> list[str]:
+    """Emisoras que la casa marcó `bloqueada` en rondas vigentes. Con `issues`, abre uno por emisora si no hay ya uno abierto."""
+    vigentes = {a["ronda"] for a in avisos(casa) if a["ronda"] and (not a["vigente_hasta"] or a["vigente_hasta"] >= dt.date.today().isoformat())}
+    out = []
+    abiertos = [i["title"] for i in json.loads(_gh(casa, "issue", "list", "--state", "open", "--limit", "1000", "--json", "title"))] if issues else []
+    for rid, ts in leer_estado(casa)["rondas"].items():
+        if rid not in vigentes or not isinstance(ts, dict) or not (casa / "rondas" / rid / "ronda.yaml").exists():
+            continue
+        for t in [x["ticker"] for x in cargar_ronda(rid, casa)["emisoras"]]:
+            e = ts.get(t)
+            if not isinstance(e, dict) or e.get("situacion") != "bloqueada":
+                continue
+            titulo, nota = f"Ronda {rid}: {t} está bloqueada", _limpio(str(e.get("nota") or "sin nota"), 300)
+            out.append(f"{titulo}: {nota}")
+            if issues and titulo not in abiertos:
+                _gh(casa, "issue", "create", "--title", titulo, "--body",
+                    f"Tu agente no pudo seguir con {t}. Lo que falta:\n\n> {nota}\n\nCuando se resuelva, corre "
+                    f"`python -m tools.consenso estado {rid} {t} pendiente`, súbelo a la rama principal y cierra este issue.\n")
+    return out
 
 
 def abrir_issues(casa: Path = REPO_ROOT) -> list[str]:
     """Abre un issue por aviso pendiente en el repositorio de la casa (GitHub Actions). No repite los que ya existen."""
     def gh(*args: str) -> str:
-        r = subprocess.run(["gh", *args], cwd=casa, capture_output=True, text=True, timeout=60)
-        if r.returncode:
-            raise ErrorConsenso(f"gh: {r.stderr.strip()}")
-        return r.stdout
+        return _gh(casa, *args)
     solo = modo(casa) == "automatico" if (casa / "research" / "equipo.yaml").exists() else False
     ya = [i["title"] for i in json.loads(gh("issue", "list", "--state", "all", "--limit", "1000", "--json", "title"))]
     nuevos = []

@@ -23,7 +23,7 @@ cada ronda de Conclave (hoy, emisoras de la Bolsa Mexicana de Valores, BMV).
   `SessionStart` corre `python -m tools.estado_sesion` y avisa si hay ramas remotas con trabajo no integrado
   (procedimiento en la sección «Git» de `.claude/agents/head-of-research.md`).
 - **Rondas de Conclave:** si `modo_trabajo` en `research/equipo.yaml` es `automatico`, el usuario ya aceptó que la casa trabaje sola:
-  lo hace la sesión programada, que corre `python -m tools.consenso turno` y sigue sus reglas. En una sesión que el usuario abrió para
+  lo hace la sesión automática (GitHub Actions o la que programó), que corre `python -m tools.consenso turno` y sigue sus reglas. En una sesión que el usuario abrió para
   otra cosa, solo dile cómo va (`siguiente`) y atiende lo que pidió. Si es `manual`, pregunta antes de empezar una ronda.
 
 ## Comandos

@@ -44,7 +44,7 @@ def main(argv=None) -> int:
     p.add_argument("--nombre", required=True)
     p.add_argument("--herramienta", required=True, help="claude-code, codex, cursor, gemini-cli, ...")
     p.add_argument("--proveedor", required=True, help="proveedor del modelo de IA")
-    p.add_argument("--modelo", required=True, help="modelo de IA que de verdad corre tus agentes")
+    p.add_argument("--modelo", required=True, help="modelo de IA que de verdad corre tus agentes; con Claude Code, su identificador exacto (claude-...), con el que también correrá en GitHub Actions")
     p.add_argument("--id", help="identificador corto y único; por defecto sale del nombre")
     p.add_argument("--modo", choices=canal.MODOS, default="manual", help="automatico: la casa trabaja sola en cada ronda (la persona debe aceptarlo)")
     p = sub.add_parser("modo", help="Muestra o cambia si la casa trabaja sola en las rondas")
@@ -61,6 +61,8 @@ def main(argv=None) -> int:
         if nombre == "bajar":
             p.add_argument("--aparte", action="store_true",
                            help="deja los modelos en research/consenso/<ronda>/ sin tocar tu cobertura propia")
+    p = sub.add_parser("bloqueadas", help="Emisoras que tu agente marcó como bloqueadas en rondas vigentes")
+    p.add_argument("--issues", action="store_true", help="abre un issue por emisora en este repositorio (lo usa GitHub Actions)")
     p = sub.add_parser("avisos", help="Avisos de Conclave que tu casa no ha leído")
     p.add_argument("--leidos", action="store_true", help="los marca como leídos en research/consenso/estado.yaml")
     p.add_argument("--issues", action="store_true", help="abre un issue por aviso en este repositorio (lo usa GitHub Actions)")
@@ -84,7 +86,9 @@ def main(argv=None) -> int:
                 canal.cambiar_modo(a.nuevo)
             print(f"Modo de trabajo: {canal.modo()}" + (" (haz commit y push a la rama principal)." if a.nuevo else "."))
             if a.nuevo == "automatico":
-                print("Falta programar la sesión diaria en tu herramienta: docs/consenso_a_ciegas.md, sección «Modo automático».")
+                print("Falta que tu agente arranque solo, de UNA de estas formas (docs/consenso_a_ciegas.md, sección «Modo automático»):\n"
+                      "  - Claude Code: la persona guarda una vez la llave de su plan y lo arranca .github/workflows/turno.yml.\n"
+                      "  - Otra herramienta, o sin terminal: programa una sesión diaria.")
         elif a.cmd == "turno":
             if canal.modo() == "automatico":     # aquí no se sigue con una copia vieja: sin avisos frescos no hay turno
                 canal.actualizar()
@@ -105,6 +109,9 @@ def main(argv=None) -> int:
             for r in rondas():
                 print(f"{r['id']}: {r.get('nombre', '')} | estado {r.get('estado')} | corte {r['fecha_corte']} | "
                       f"cierre {r.get('cierre') or 'por definir'} | {', '.join(e['ticker'] for e in r['emisoras'])}")
+        elif a.cmd == "bloqueadas":
+            canal.actualizar()
+            print("\n".join(canal.bloqueadas(issues=a.issues)) or "Ninguna emisora bloqueada.")
         elif a.cmd == "avisos":
             canal.actualizar()
             if a.issues:

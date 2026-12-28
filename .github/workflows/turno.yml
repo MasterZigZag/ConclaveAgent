@@ -1,0 +1,214 @@
+# Pone a trabajar a tu agente (Claude Code) en GitHub Actions cuando la app de Conclave deja un issue, y una vez al día por si algo quedó
+# pendiente. Necesita el modo automático y el secreto CLAUDE_CODE_OAUTH_TOKEN (tu plan) o ANTHROPIC_API_KEY; sin ellos no hace nada.
+# Primero revisa, sin IA, si hay trabajo. El texto del issue nunca se le pasa al agente. El agente no puede subir nada: lo sube otro
+# trabajo, si solo cambió research/ y rondas/. Para quitarlo, borra este archivo.
+name: Turno de Conclave
+on:
+  issues:
+    types: [opened]
+  schedule:
+    - cron: "47 10 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  # Los issues de otras personas van a otro grupo: aquí cancelarían un turno en espera
+  group: turno-de-conclave${{ github.event_name == 'issues' && github.event.issue.user.login != 'conclave-equity-research[bot]' && format('-{0}', github.run_id) || '' }}
+env:
+  GIT_TERMINAL_PROMPT: "0"
+jobs:
+  revisar:
+    if: >-
+      github.repository != 'MasterZigZag/conclaveagent' &&
+      (github.event_name != 'issues' || github.event.issue.user.login == 'conclave-equity-research[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      trabaja: ${{ steps.turno.outputs.trabaja }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r requirements.txt
+      - id: turno
+        env:
+          LLAVE: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}
+          A_MANO: ${{ github.event_name == 'workflow_dispatch' }}
+          CONCLAVE_ENTREGA: "1"
+        run: |
+          python -m tools.consenso turno > "$RUNNER_TEMP/turno.txt"
+          cat "$RUNNER_TEMP/turno.txt"
+          read -r primera < "$RUNNER_TEMP/turno.txt"
+          if [ "$A_MANO" = true ]; then      # quien lo corre a mano está probando: que se vea si algo falta
+            if [ "$LLAVE" != true ]; then echo "::error::Falta el secreto CLAUDE_CODE_OAUTH_TOKEN."; exit 1; fi
+            if [[ "$primera" == *"modo manual"* ]]; then echo "::error::La casa está en modo manual."; exit 1; fi
+            if [[ "$primera" != TRABAJA* ]]; then echo "trabaja=prueba" >> "$GITHUB_OUTPUT"; exit 0; fi
+          fi
+          if [[ "$primera" != TRABAJA* ]]; then exit 0; fi
+          if [ "$LLAVE" != true ]; then
+            echo "::notice::Hay trabajo, pero falta el secreto CLAUDE_CODE_OAUTH_TOKEN: aquí no se enciende al agente."; exit 0
+          fi
+          echo "trabaja=si" >> "$GITHUB_OUTPUT"
+
+  agente:
+    needs: revisar
+    if: needs.revisar.outputs.trabaja != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 230
+    permissions:
+      contents: read      # el agente lee páginas web: no se le da nada con qué escribir
+    outputs:
+      hay: ${{ steps.guardar.outputs.hay }}
+      base: ${{ steps.preparar.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preparar
+        id: preparar
+        run: |
+          pip install -q -r requirements.txt
+          npm install -g --silent @anthropic-ai/claude-code
+          # Con esto Claude Code aísla los comandos del agente para que no vean tu llave
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends bubblewrap socat > /dev/null
+          sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          git config user.name "turno-automatico"
+          git config user.email "noreply@github.com"
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          # Solo si la casa declaró un modelo de Claude
+          modelo=$(python -c "import yaml; print(yaml.safe_load(open('research/equipo.yaml', encoding='utf-8')).get('modelo_llm') or '')")
+          if [[ "$modelo" =~ ^(claude-[a-z0-9.-]+|opus|sonnet|haiku|fable)$ ]]; then echo "modelo=$modelo" >> "$GITHUB_OUTPUT"
+          else echo "::warning::modelo_llm en research/equipo.yaml no es un identificador de Claude (claude-...): corre el modelo por defecto de tu plan."; fi
+      - name: Trabajar
+        id: trabajar
+        timeout-minutes: 210
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN == '' && secrets.ANTHROPIC_API_KEY || '' }}
+          QUE: ${{ needs.revisar.outputs.trabaja }}
+          MODELO: ${{ steps.preparar.outputs.modelo }}
+          CONCLAVE_ENTREGA: "1"
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"        # quita tu llave del entorno de los comandos del agente
+          CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: "0"    # espera a los analistas aunque tarden
+        run: |
+          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || unset CLAUDE_CODE_OAUTH_TOKEN
+          [ -n "$ANTHROPIC_API_KEY" ] || unset ANTHROPIC_API_KEY
+          if [ "$QUE" = prueba ]; then       # no hay ronda pendiente: solo comprueba que la llave sirve
+            claude -p "Responde solo: listo" ${MODELO:+--model "$MODELO"} --tools ""; exit
+          fi
+          claude -p "Corre \`python -m tools.consenso turno\`. Si dice SIN TRABAJO, termina. Si dice TRABAJA, sigue sus reglas al pie de la letra." \
+            ${MODELO:+--model "$MODELO"} \
+            --allowedTools "Read,Write,Edit,Glob,Grep,Bash,Agent,WebSearch,WebFetch"
+      - name: Guardar lo hecho
+        id: guardar
+        if: always() && steps.preparar.outcome == 'success'
+        env:
+          BASE: ${{ steps.preparar.outputs.base }}
+        run: |
+          # Sale un parche, no commits: el trabajo que entrega arma el commit con código de la rama principal
+          rm -f .git/index.lock
+          git config core.hooksPath /dev/null
+          git merge --abort 2> /dev/null || git rebase --abort 2> /dev/null || true      # a medias: vale lo confirmado
+          SALIDA="$RUNNER_TEMP/turno"; mkdir -p "$SALIDA"
+          # Si el agente terminó en una rama atrasada, se compara con el punto donde esa rama salió de la principal
+          PADRE=$(git merge-base "$BASE" HEAD)
+          echo "$PADRE" > "$SALIDA/padre"
+          git log --no-merges --format='- %s' "$BASE..HEAD" > "$SALIDA/mensajes"
+          git reset -q "$PADRE"
+          git add -A research rondas
+          git reset -q -- research/equipo.yaml research/config.yaml
+          otros=$(git status --porcelain | grep -vE '^[AMDRCT] ' || true)
+          if [ -n "$otros" ]; then echo "::warning::El agente cambió archivos que no se entregan:"; head -20 <<< "$otros"; fi
+          if git diff --cached --quiet; then echo "El agente no dejó cambios."; exit 0; fi
+          git diff --cached --binary --no-renames --full-index "$PADRE" > "$SALIDA/parche"
+          echo "hay=si" >> "$GITHUB_OUTPUT"
+      - if: always() && steps.guardar.outputs.hay == 'si'
+        uses: actions/upload-artifact@v4
+        with:
+          name: turno
+          path: ${{ runner.temp }}/turno
+          retention-days: 14
+
+  entregar:
+    needs: agente
+    if: always() && needs.agente.outputs.hay == 'si'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PRINCIPAL: ${{ github.event.repository.default_branch }}
+      RAMA: claude/turno-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: turno
+          path: ${{ runner.temp }}/turno
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Entregar
+        env:
+          BASE: ${{ needs.agente.outputs.base }}
+        run: |
+          pip install -q -r requirements.txt
+          cp .github/integrar.sh "$RUNNER_TEMP/integrar.sh"       # de aquí en adelante, nada del repositorio se ejecuta hasta integrar
+          T="$RUNNER_TEMP/turno"
+          PADRE=$(cat "$T/padre")
+          if ! [[ "$PADRE" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$PADRE" "$BASE"; then echo "::error::Parche sin base válida."; exit 1; fi
+          git config user.name "turno-automatico"
+          git config user.email "noreply@github.com"
+          git switch -q --detach "$PADRE"
+          git apply --index --binary "$T/parche"
+          # Un estado.yaml ilegible detendría a la casa: se queda el anterior
+          E=research/consenso/estado.yaml
+          if [ -e "$E" ] && ! python -I -c "import sys, yaml; d = yaml.safe_load(open(sys.argv[1], encoding='utf-8')) or {}; dict(d.get('rondas') or {}); list(d.get('avisos_leidos') or [])" "$E" 2> /dev/null; then
+            echo "::warning::El agente dejó ilegible $E: se conserva el anterior."
+            git checkout -q "$PADRE" -- "$E" 2> /dev/null || git rm -q -f "$E"
+          fi
+          { echo "Turno de Conclave: sesión en GitHub Actions"; echo; cat "$T/mensajes"; } | git commit -q --allow-empty --cleanup=verbatim -F -
+          COMMIT=$(git rev-parse HEAD); export COMMIT
+          git push -q origin "$COMMIT:refs/heads/$RAMA"     # queda ahí si no se puede integrar
+          bash "$RUNNER_TEMP/integrar.sh"
+          git push -q origin --delete "$RAMA"
+      - name: Avisar de emisoras bloqueadas
+        run: |
+          git fetch -q origin "$PRINCIPAL"
+          git reset -q --hard "origin/$PRINCIPAL"
+          pip install -q -r requirements.txt
+          python -m tools.consenso bloqueadas --issues
+
+  avisar:
+    needs: [revisar, agente, entregar]
+    if: always() && contains(needs.*.result, 'failure') && (github.event_name != 'workflow_dispatch' || needs.revisar.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Avisar que el turno falló
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITULO="El turno de Conclave falló"
+          abiertos=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --limit 200 --json title --jq '.[].title')
+          if grep -qxF "$TITULO" <<< "$abiertos"; then exit 0; fi
+          gh issue create -R "$GITHUB_REPOSITORY" --title "$TITULO" --body "Revisa la corrida: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+
+          Lo más común: se acabó el uso de tu plan (mañana lo vuelve a intentar) o venció la llave (dura un año; crea otra con \`claude setup-token\` y guárdala en el secreto \`CLAUDE_CODE_OAUTH_TOKEN\`). Lo que el agente alcanzó a hacer se guarda. Cierra este issue al resolverlo."

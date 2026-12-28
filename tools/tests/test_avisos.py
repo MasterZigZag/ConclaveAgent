@@ -1,5 +1,8 @@
 """Canal con Conclave: avisos, toma de rondas y estado de la casa, con un repositorio público ficticio."""
+import json
+import os
 import subprocess
+from pathlib import Path
 
 import pytest
 import yaml
@@ -218,6 +221,14 @@ def test_turno_solo_trabaja_en_modo_automatico_y_reparte_el_trabajo(mundo, monke
     assert alta._cupo(casa, "T1", "2026-01-22", "2026-01-01") == 1
     assert alta._cupo(casa, "T1", "2026-01-22", "2026-01-19") == 3        # 2 días útiles para 5
     assert alta._cupo(casa, "T1", "2026-01-22", "2026-01-22") == 5
+    assert "Súbelos a la rama principal" in alta.turno(casa)[1][-1]
+    monkeypatch.setenv("CONCLAVE_ENTREGA", "1")                          # en GitHub Actions el agente no sube nada
+    assert "No los subas" in alta.turno(casa)[1][-1]
+    monkeypatch.setattr(alta, "_git", lambda *a: "" if "status" in a else None)
+    assert alta._por_subir(casa, ["research"]) is None
+    monkeypatch.setattr(alta, "_git", lambda *a: " M x")
+    assert "push" not in alta._por_subir(casa, ["research"])
+    monkeypatch.delenv("CONCLAVE_ENTREGA")
     canal.anotar("T1", "DEMO", "no_participa", None, casa)
     monkeypatch.setattr(alta, "_por_subir", lambda *a: None)
     hay, que = alta.turno(casa)
@@ -257,3 +268,77 @@ def test_una_emisora_bloqueada_no_frena_y_cerca_del_cierre_se_envia_lo_listo(mun
     envio["emisoras"].append({"ticker": "TRES", "target_price": 10.0, "rating": "COMPRA"})
     hay, que = alta.turno(casa)
     assert not hay and "ya está en GitHub" in que[0] and "Bloqueadas: DEMO" in alta.siguiente(casa)[1][-1]
+
+
+def test_bloqueadas_abre_un_issue_por_emisora_sin_repetir(mundo, monkeypatch):
+    _, casa, _ = mundo
+    _plantilla(casa)
+    alta.iniciar("Alfa", "codex", "openai", "m", casa=casa, modo="automatico")
+    canal.traer("T1", casa)
+    assert canal.bloqueadas(casa) == []
+    canal.anotar("T1", "DEMO", "bloqueada", "falta el informe", casa)
+    d = canal.leer_estado(casa)
+    d["rondas"]["T1"][123] = {"situacion": "bloqueada", "nota": "x" * 9999}            # claves raras: se ignoran
+    canal._guardar(casa, d)
+    creados = []
+    def gh(_casa, *a):
+        if a[1] == "list":
+            return json.dumps([{"title": t} for t in creados])
+        creados.append(a[a.index("--title") + 1])
+        assert "falta el informe" in a[a.index("--body") + 1]
+        return ""
+    monkeypatch.setattr(canal, "_gh", gh)
+    assert canal.bloqueadas(casa, issues=True) == canal.bloqueadas(casa, issues=True) == ["Ronda T1: DEMO está bloqueada: falta el informe"]
+    assert creados == ["Ronda T1: DEMO está bloqueada"]
+
+
+def _repo_de_entrega(tmp_path, rutas, cruzada=False):
+    """Repo de una casa en automático con una rama de turno que cambia `rutas`; devuelve (si main cambió, código de integrar.sh)."""
+    raiz = Path(__file__).resolve().parents[2]
+    env = {**os.environ, "HOME": str(tmp_path), "GIT_CONFIG_NOSYSTEM": "1", "PRINCIPAL": "main", "RAMA": "claude/x", **{
+        f"GIT_{q}_{k}": "x@x" for q in ("AUTHOR", "COMMITTER") for k in ("NAME", "EMAIL")}}
+    (tmp_path / "bin").mkdir()
+    gh = tmp_path / "bin" / "gh"
+    gh.write_text("#!/bin/bash\nexit 0\n")
+    gh.chmod(0o755)
+    env["PATH"] = f"{gh.parent}:{env['PATH']}"
+    casa, remoto = tmp_path / "casa", tmp_path / "remoto.git"
+    def g(*a, cwd=casa):
+        return subprocess.run(["git", *a], cwd=cwd, env=env, check=True, capture_output=True, text=True).stdout.strip()
+    casa.mkdir()
+    g("init", "-qb", "main")
+    g("init", "-q", "--bare", "-b", "main", str(remoto))
+    g("remote", "add", "origin", str(remoto))
+    (casa / "research").mkdir()
+    (casa / "research" / "equipo.yaml").write_text("modo_trabajo: automatico\n")
+    g("add", "-A"); g("commit", "-qm", "alta"); g("push", "-q", "origin", "main"); g("switch", "-qc", "claude/x")
+    base = g("rev-parse", "HEAD")
+    for r in rutas:
+        (casa / r).parent.mkdir(parents=True, exist_ok=True)
+        (casa / r).write_text("x")
+    g("add", "-A"); g("commit", "-qm", "Turno de Conclave: T1"); g("push", "-q", "origin", "claude/x")
+    if cruzada:        # main = merge de P (la persona edita tools/) y T (un turno); el commit nuevo cruza las dos bases y trae el tools/ viejo
+        t = g("rev-parse", "HEAD")
+        g("switch", "-q", "main"); (casa / "tools").mkdir(); (casa / "tools" / "p.py").write_text("persona"); g("add", "-A"); g("commit", "-qm", "persona")
+        p = g("rev-parse", "HEAD")
+        g("merge", "-q", "--no-ff", "--no-edit", t); g("push", "-q", "origin", "main"); base = g("rev-parse", "HEAD")
+        x = g("commit-tree", f"{t}^{{tree}}", "-p", t, "-p", p, "-m", "cruce")
+        g("switch", "-q", "--detach", x); (casa / "research" / "n.md").write_text("x"); g("add", "-A"); g("commit", "-qm", "Turno de Conclave: T1")
+        g("push", "-qf", "origin", "HEAD:refs/heads/claude/x")
+    env["COMMIT"] = g("rev-parse", "HEAD")
+    r = subprocess.run(["bash", str(raiz / ".github" / "integrar.sh")], cwd=casa, env=env, capture_output=True, text=True)
+    return g("rev-parse", "main", cwd=remoto) != base, r.returncode
+
+
+@pytest.mark.parametrize("rutas,entra", [
+    (["research/a.md", "rondas/T1/ñ b.md"], True),
+    (["research/a.md", "tools/x.py"], False),
+    (["research/config.yaml"], False),
+    ([".github/integrar.sh"] + [f"aaa/{i:05d}-relleno-largo.txt" for i in range(6000)], False),     # lista larga: no se cuela
+])
+def test_integrar_solo_deja_pasar_el_trabajo_del_turno(tmp_path, rutas, entra):
+    assert _repo_de_entrega(tmp_path, rutas) == (entra, 0 if entra else 1)
+
+
+def test_integrar_revisa_lo_que_entra_aunque_la_historia_este_cruzada(tmp_path):
+    assert _repo_de_entrega(tmp_path, ["research/a.md"], cruzada=True) == (False, 1)
