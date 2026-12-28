@@ -1,0 +1,24 @@
+# Una vez al día revisa si Conclave publicó algo nuevo y, si es así, abre un issue en este repositorio.
+# No arranca a ningún agente ni le da permisos a nadie. Para quitarlo, borra este archivo.
+name: Avisos de Conclave
+on:
+  schedule:
+    - cron: "23 13 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  revisar:
+    if: github.repository != 'MasterZigZag/conclaveagent'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r requirements.txt
+      - run: python -m tools.consenso avisos --issues
+        env:
+          GH_TOKEN: ${{ github.token }}

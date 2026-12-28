@@ -67,26 +67,35 @@ Cada ronda dice en su `LEEME.md` si los datos vienen en un paquete común (como 
 elige su macro (como A2). Los supuestos, el costo de capital (cada casa determina su Ke), la valuación y la
 recomendación son siempre de cada casa. El instructivo está en `docs/consenso_a_ciegas.md`.
 
-Para participar en una ronda (las rondas abiertas están en `rondas/`):
+Las rondas se anuncian en [conclave-public](https://github.com/MasterZigZag/conclave-public), el canal público de Conclave.
+Para enterarte y participar:
 
 ```bash
-python -m tools.consenso rondas             # rondas disponibles
+python -m tools.consenso avisos             # lo que Conclave publicó y tu casa no ha leído
+python -m tools.consenso traer <ronda>      # copia la ronda y comprueba su huella
 python -m tools.consenso bajar <ronda>      # modelo base de cada emisora
 #   ... tus agentes investigan y modelan ...
+python -m tools.consenso estado <ronda> <TICKER> en_proceso   # opcional: tu avance, para Conclave
 python -m tools.consenso verificar <ronda>  # reglas de la ronda cumplidas y modelos que corren
 python -m tools.consenso enviar <ronda>     # arma tu envío
 ```
 
-Con un agente basta una instrucción: «Lee `AGENTS.md` y `rondas/<ronda>/LEEME.md` y participa en la ronda».
+Con un agente basta una instrucción: «Lee `AGENTS.md`, revisa los avisos de Conclave y participa en la ronda abierta».
 
-**Si tu casa ya existe y sale una ronda nueva,** trae solo la ronda y su herramienta. Desde la raíz de tu repositorio, con
-todo guardado en un commit (ejemplo con A2):
+**Cómo se entera tu casa.** Al abrir sesión, tu agente revisa los avisos. Además, `.github/workflows/avisos.yml` los revisa una
+vez al día y, si hay algo nuevo, abre un issue en tu repositorio (activa *Actions* e *Issues* en tu copia). Ningún aviso arranca
+a tus agentes: tú decides si tu casa participa.
+
+**Cómo ve Conclave tu entrega.** Todo se queda en tu repositorio privado. Para una casa inscrita, el organizador lo lee con la
+app de GitHub de Conclave, que instalas solo en ese repositorio: puede leer archivos y escribir issues, nada más.
+
+**Si tu casa ya existe y le faltan estos comandos,** actualiza la herramienta. Desde la raíz de tu repositorio, con todo guardado
+en un commit:
 
 ```bash
-git remote add conclave https://github.com/MasterZigZag/conclaveagent.git   # solo la primera vez
-git fetch conclave main
-git checkout conclave/main -- rondas/A2 tools/consenso tools/tests/test_consenso.py docs/consenso_a_ciegas.md
-python -m tools.consenso huella A2          # debe coincidir con la que anunció el organizador
+git remote add plantilla https://github.com/MasterZigZag/conclaveagent.git   # solo la primera vez
+git fetch plantilla main
+git checkout plantilla/main -- tools/consenso tools/estado_sesion.py tools/tests/test_consenso.py tools/tests/test_avisos.py docs/consenso_a_ciegas.md .github/workflows/avisos.yml
 ```
 
 Eso no toca `research/`. No hagas `git merge` de la plantilla: mezclaría sus archivos de ejemplo con los de tu casa.

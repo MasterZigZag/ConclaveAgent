@@ -100,7 +100,8 @@ Los métodos opcionales que no se usen (p. ej. `pe_target`) se borran del modelo
 
 ## 5. Cómo se participa: comandos y entregables
 
-Las rondas viven en `rondas/<id>/` (definición en `ronda.yaml`, instrucciones en `LEEME.md`, un paquete por
+Las rondas se publican en el repositorio público de Conclave (`conclave-public`); `python -m tools.consenso avisos` dice cuáles
+hay y `traer <ronda>` copia una a tu casa y comprueba su huella. Quedan en `rondas/<id>/` (definición en `ronda.yaml`, instrucciones en `LEEME.md`, un paquete por
 emisora). Desde la raíz de la casa:
 
 ```bash
@@ -123,7 +124,7 @@ Antes de enviar, `research/equipo.yaml` debe traer la identidad de la casa: `id`
 3. El envío `research/envios/rondas/<ronda>/<equipo>_<fecha>_<hash>.json` (esquema v1, con la huella de la ronda).
 
 **Entrega en una ronda por invitación:** cada casa trabaja en su propio repositorio privado, creado a partir de la
-plantilla, y da acceso de lectura al organizador. Entregar es hacer commit de modelos y notas, correr `enviar`, hacer commit del envío y push antes del cierre: ese commit es el
+plantilla, e instala en él la app de GitHub de Conclave, que solo puede leer archivos y escribir issues. Entregar es hacer commit de modelos y notas, correr `enviar`, hacer commit del envío y push antes del cierre: ese commit es el
 sello de tiempo. No se comparte el repositorio con otras casas.
 
 ## 6. Para quien organiza

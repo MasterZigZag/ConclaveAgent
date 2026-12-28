@@ -83,6 +83,16 @@ def main() -> int:
         out.extend("  " + a for a in al)
     except Exception as exc:  # noqa: BLE001
         out.append(f"- No se pudo leer el calendario de resultados ({exc}).")
+    try:  # avisos de Conclave (tools/consenso/avisos.py): solo informa; arrancar una ronda lo decide quien opera la casa
+        sys.path.insert(0, str(REPO))
+        from tools.consenso import avisos as canal
+        canal.actualizar(REPO, timeout=20)
+        nuevos = canal.pendientes(REPO)
+        out.append("- Avisos de Conclave: " + ("sin avisos nuevos." if not nuevos else "hay avisos sin leer (`python -m tools.consenso avisos`). "
+                                               "Díselo al usuario y pregúntale si la casa participa; no empieces por tu cuenta:"))
+        out.extend(f"  - [{a['id']}] {a['fecha']} {a['titulo']}" for a in nuevos)
+    except Exception as exc:  # noqa: BLE001
+        out.append(f"- No se pudieron revisar los avisos de Conclave ({exc}).")
     print("\n".join(out))
     return 0
 

@@ -1,5 +1,9 @@
 """CLI de las rondas de consenso a ciegas (docs/consenso_a_ciegas.md).
 
+Canal con Conclave (repositorio público de avisos y rondas):
+    python -m tools.consenso avisos [--leidos]
+    python -m tools.consenso traer <ronda>
+    python -m tools.consenso estado [<ronda> <TICKER> <pendiente|en_proceso|entregada|no_participa>] [--nota "..."]
 Participante:
     python -m tools.consenso rondas
     python -m tools.consenso bajar <ronda> [--emisoras AMX,WALMEX] [--aparte]
@@ -17,6 +21,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from . import avisos as canal
 from . import (ErrorConsenso, REPO_ROOT, cargar_ronda, enviar, huella_paquete,
                huella_ronda, instalar, revisar, rondas, verificar)
 
@@ -38,6 +43,14 @@ def main(argv=None) -> int:
         if nombre == "bajar":
             p.add_argument("--aparte", action="store_true",
                            help="deja los modelos en research/consenso/<ronda>/ sin tocar tu cobertura propia")
+    p = sub.add_parser("avisos", help="Avisos de Conclave que tu casa no ha leído")
+    p.add_argument("--leidos", action="store_true", help="los marca como leídos en research/consenso/estado.yaml")
+    p.add_argument("--issues", action="store_true", help="abre un issue por aviso en este repositorio (lo usa GitHub Actions)")
+    p = sub.add_parser("traer", help="Copia una ronda publicada por Conclave y comprueba su huella")
+    p.add_argument("ronda")
+    p = sub.add_parser("estado", help="Muestra o anota el avance de tu casa, para que Conclave lo vea")
+    p.add_argument("ronda", nargs="?"), p.add_argument("ticker", nargs="?"), p.add_argument("situacion", nargs="?", choices=canal.SITUACIONES)
+    p.add_argument("--nota", help="duda o comentario para Conclave, sin cifras")
     p = sub.add_parser("huella", help="Huella de la ronda y de cada paquete")
     p.add_argument("ronda")
     p = sub.add_parser("revisar", help="Valida el envío de una casa y reproduce su PO, como lo hará el organizador")
@@ -48,6 +61,31 @@ def main(argv=None) -> int:
             for r in rondas():
                 print(f"{r['id']}: {r.get('nombre', '')} | estado {r.get('estado')} | corte {r['fecha_corte']} | "
                       f"cierre {r.get('cierre') or 'por definir'} | {', '.join(e['ticker'] for e in r['emisoras'])}")
+        elif a.cmd == "avisos":
+            canal.actualizar()
+            if a.issues:
+                print("\n".join(canal.abrir_issues()) or "Sin avisos nuevos.")
+                return 0
+            nuevos = canal.pendientes()
+            for av in nuevos:
+                print(f"[{av['id']}] {av['fecha']} {av['titulo']}\n{av['texto']}\n")
+            print(f"{len(nuevos)} aviso(s) sin leer." if nuevos else "Sin avisos nuevos.")
+            if a.leidos and nuevos:
+                canal.marcar_leidos([av["id"] for av in nuevos])
+                print("Marcados como leídos en research/consenso/estado.yaml (haz commit para que Conclave lo vea).")
+        elif a.cmd == "traer":
+            canal.actualizar()
+            print(f"Ronda {a.ronda} en rondas/{a.ronda}/ con la huella anunciada: {canal.traer(a.ronda)}")
+            print(f"Siguiente paso: lee rondas/{a.ronda}/LEEME.md y corre `bajar {a.ronda}`.")
+        elif a.cmd == "estado":
+            if a.ronda and not a.situacion:
+                raise ErrorConsenso("faltan la emisora y la situación: estado <ronda> <TICKER> <situación>")
+            if a.situacion:
+                canal.anotar(a.ronda, a.ticker.upper(), a.situacion, a.nota)
+            est = canal.leer_estado()
+            print(f"Avisos leídos: {', '.join(map(str, est['avisos_leidos'])) or 'ninguno'}")
+            for ro, ems in est["rondas"].items():
+                print(f"{ro}: " + ", ".join(f"{t} {e['situacion']}" for t, e in ems.items()))
         elif a.cmd == "bajar":
             for linea in instalar(a.ronda, emisoras=_lista(a.emisoras), aparte=a.aparte):
                 print(linea)
