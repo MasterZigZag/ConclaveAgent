@@ -28,6 +28,8 @@ REPO_ROOT = core.REPO_ROOT
 ID_PLANTILLA = "tu-casa"          # id de equipo con el que viene la plantilla: hay que cambiarlo antes de enviar
 META_FIJA = ("ticker", "serie", "sector", "model_type", "currency", "units", "projection_years")
 METRICAS = ("revenue", "ebitda", "net_income", "eps", "dps")
+HISTORIA_OPCIONAL = ("dps", "other_income")   # series de `historical` que pueden quedar en null en una ronda de datos propios
+ANOS_HISTORIA_MINIMOS = 3         # años recientes que la casa debe capturar completos en una ronda de datos propios
 TOLERANCIA_PO = 0.005             # diferencia máxima entre el PO enviado y el que reproduce el organizador
 
 
@@ -53,6 +55,15 @@ def cargar_ronda(ronda_id: str, root: Path = REPO_ROOT) -> dict:
     return r
 
 
+def datos_propios(ronda: dict) -> bool:
+    """`datos: propios` en ronda.yaml: cada casa investiga y captura sus históricos y su balance. Sin el campo, o con
+    `comunes`, los datos vienen en el paquete y no se cambian."""
+    modo = ronda.get("datos") or "comunes"
+    if modo not in ("comunes", "propios"):
+        raise ErrorConsenso(f"ronda.yaml: datos debe ser 'comunes' o 'propios', no {modo!r}")
+    return modo == "propios"
+
+
 def huella_paquete(carpeta: Path) -> str:
     """Huella del paquete de una emisora: nombres y contenido de sus archivos."""
     h = hashlib.sha256()
@@ -66,6 +77,8 @@ def huella_ronda(ronda: dict) -> str:
     """Huella de la ronda: definición, macro de referencia y paquetes. Va en el envío (`hash_paquete_insumos`)."""
     h = hashlib.sha256()
     h.update(json.dumps({k: ronda.get(k) for k in ("id", "fecha_corte", "calificaciones")}, sort_keys=True).encode())
+    if datos_propios(ronda):      # solo entonces: la huella de las rondas de datos comunes no cambia
+        h.update(b"datos: propios")
     macro = ronda["dir"] / str(ronda.get("macro_referencia") or "")
     if ronda.get("macro_referencia") and macro.exists():
         h.update(macro.read_bytes())
@@ -154,6 +167,35 @@ def diferencias_datos(base: dict, modelo: dict) -> list[str]:
     return difs
 
 
+def pendientes_propios(base: dict, modelo: dict) -> list[str]:
+    """Ronda de datos propios: lo que fija la ronda sigue intacto y la casa capturó lo suyo con fuente."""
+    difs = []
+    for k in META_FIJA:
+        if (base.get("meta") or {}).get(k) != (modelo.get("meta") or {}).get(k):
+            difs.append(f"meta.{k} cambió respecto de la ronda")
+    mb, mm = base.get("market") or {}, modelo.get("market") or {}
+    for k, v in mb.items():
+        if v is not None and mm.get(k) != v:
+            difs.append(f"market.{k} cambió respecto de la ronda")
+        if v is None and mm.get(k) is None:
+            difs.append(f"market.{k} sigue en null")
+    hb, hm = base.get("historical") or {}, modelo.get("historical") or {}
+    if hb.get("years") != hm.get("years"):
+        difs.append("historical.years cambió respecto de la ronda")
+    n = len(hb.get("years") or [])
+    for k in hb:
+        if k in ("years", "source"):
+            continue
+        v = hm.get(k)
+        if not isinstance(v, list) or len(v) != n:
+            difs.append(f"historical.{k} debe ser una lista de {n} valores")
+        elif k not in HISTORIA_OPCIONAL and any(x is None for x in v[-ANOS_HISTORIA_MINIMOS:]):
+            difs.append(f"historical.{k}: faltan datos en los últimos {ANOS_HISTORIA_MINIMOS} años")
+    if not _texto(hm.get("source")):
+        difs.append("historical.source: di de qué documentos salen los datos")
+    return difs
+
+
 @contextlib.contextmanager
 def entorno_de(casa: Path):
     """Corre el motor de ESTE repositorio con la configuración y el macro de `casa` (su Ke y su macro son parte de su
@@ -193,7 +235,12 @@ def verificar(ronda_id: str, casa: Path = REPO_ROOT, origen: Path = REPO_ROOT, e
             if not base_p.exists():
                 problemas.append("el paquete de la ronda no tiene modelo_base.yaml")
             else:
-                problemas += diferencias_datos(core.load_yaml(base_p), core.load_yaml(ruta))
+                comparar = pendientes_propios if datos_propios(ronda) else diferencias_datos
+                problemas += comparar(core.load_yaml(base_p), core.load_yaml(ruta))
+            if datos_propios(ronda):
+                fuentes = ruta.parent / "fuentes.md"
+                if not fuentes.exists() or "http" not in fuentes.read_text(encoding="utf-8"):
+                    problemas.append("falta fuentes.md con el documento y la dirección de donde sale cada cifra")
             if comunes and any(cfg["calificaciones"].get(k) != v for k, v in comunes.items()):
                 problemas.append("research/config.yaml: los umbrales de recomendación difieren de los comunes de la ronda")
             modelo = core.load_yaml(ruta)

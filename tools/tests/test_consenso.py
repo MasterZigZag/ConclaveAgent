@@ -115,3 +115,41 @@ def test_el_ke_de_cada_casa_entra_en_su_modelo_y_no_contamina_al_organizador(tmp
     ke_b = c.verificar("T1", b, org)["DEMO"]["resumen"]["cost_of_equity"]
     assert ke_b == pytest.approx(0.2) and ke_a != pytest.approx(0.2)
     assert (core.CONFIG_PATH, core.MACRO_PATH) == antes
+
+
+def test_ronda_de_datos_propios(tmp_path):
+    """La casa captura su historia con fuente; lo que fija la ronda sigue intacto y las rondas comunes no cambian."""
+    org = _organizador(tmp_path)
+    comun = c.huella_ronda(c.cargar_ronda("T1", org))
+    d = org / "rondas" / "T1"
+    r = yaml.safe_load((d / "ronda.yaml").read_text(encoding="utf-8"))
+    (d / "ronda.yaml").write_text(yaml.safe_dump(r | {"datos": "comunes"}), encoding="utf-8")
+    assert c.huella_ronda(c.cargar_ronda("T1", org)) == comun
+    (d / "ronda.yaml").write_text(yaml.safe_dump(r | {"datos": "propios"}), encoding="utf-8")
+    assert c.huella_ronda(c.cargar_ronda("T1", org)) != comun
+    base = yaml.safe_load((d / "DEMO" / "modelo_base.yaml").read_text(encoding="utf-8"))
+    historia, deuda = copy.deepcopy(base["historical"]), base["market"]["net_debt"]
+    n = len(historia["years"])
+    base["historical"] = {k: v if k == "years" else (None if k == "source" else [None] * n) for k, v in historia.items()} | {"source": None}
+    base["market"]["net_debt"] = None
+    (d / "DEMO" / "modelo_base.yaml").write_text(yaml.safe_dump(base, sort_keys=False), encoding="utf-8")
+
+    casa = _casa(tmp_path, org, "zeta")
+    problemas = c.verificar("T1", casa, org)["DEMO"]["problemas"]
+    assert "market.net_debt sigue en null" in problemas and any("faltan datos" in p for p in problemas)
+    assert any("historical.source" in p for p in problemas) and any("fuentes.md" in p for p in problemas)
+
+    ruta = c.ruta_modelo(casa, {"sector": "consumo", "ticker": "DEMO"})
+    m = yaml.safe_load(ruta.read_text(encoding="utf-8"))
+    m["historical"] = historia | {"source": "Informe anual ficticio 2025, estados dictaminados"}
+    m["historical"]["revenue"][-1] += 1          # una cifra distinta a la de otra casa no se rechaza
+    m["market"]["net_debt"] = deuda
+    ruta.write_text(yaml.safe_dump(m, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    (ruta.parent / "fuentes.md").write_text("| Informe anual | https://ejemplo.mx/informe.pdf |\n", encoding="utf-8")
+    assert c.verificar("T1", casa, org)["DEMO"]["estado"] == "ok"
+    c.enviar("T1", casa, org)
+    assert c.revisar(casa, "T1", org)["aceptadas"] == ["DEMO"]
+
+    m["market"]["price"] += 1
+    ruta.write_text(yaml.safe_dump(m, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    assert "market.price cambió respecto de la ronda" in c.verificar("T1", casa, org)["DEMO"]["problemas"]

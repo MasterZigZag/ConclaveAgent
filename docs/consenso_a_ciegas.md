@@ -47,6 +47,20 @@ Advertencias del primer ensayo (revísalas al armar un paquete):
 4. Di sobre qué base están los múltiplos históricos (último año o próximos 12 meses): el motor aplica el múltiplo
    objetivo a los próximos 12 meses en la fecha objetivo.
 
+### Rondas de datos propios
+
+Si `ronda.yaml` dice `datos: propios`, no hay paquete de cifras: **cada casa investiga**. La ronda fija emisoras,
+fechas, precio al corte, macro de referencia, umbrales, horizonte y **definiciones comunes** (en el encabezado de cada
+`modelo_base.yaml`). La casa busca los documentos de la emisora y captura `historical` y los campos de `market` en
+`null`. En estas rondas cambia lo siguiente respecto del resto de este documento:
+
+- Los últimos tres años de `historical` van completos (`dps` y `other_income` pueden quedar en `null`). Lo que no
+  encuentres en los otros años se deja en `null` y se marca `[DATO PENDIENTE]`; nunca se rellena con estimados.
+- `fuentes.md` es obligatorio, junto a `notas.md`: documento, fecha, dirección, página y cifras tomadas de cada uno.
+- Usa documentos primarios (emisora, BMV, SEC) publicados hasta la fecha de corte.
+- El organizador compara los datos entre casas. Si uno se aparta, pedirá revisarlo contra tu fuente, sin decir qué
+  pusieron las demás. Diferir no es motivo de rechazo: no tener fuente, sí.
+
 ## 3. Qué decide cada casa
 
 - Supuestos operativos y financieros: crecimiento, márgenes, capex, capital de trabajo, impuestos, costo de la
@@ -67,7 +81,7 @@ Advertencias del primer ensayo (revísalas al armar un paquete):
    conectores de Drive, correo y documentos. No lo quites durante una ronda; el organizador puede auditar la sesión
    al cierre. En otras herramientas la regla es la misma aunque no haya bloqueo: una sesión por casa, con acceso solo
    al repositorio de esa casa.
-2. **Datos comunes intactos.** No se modifican `historical`, los datos capturados de `market` ni el horizonte de
+2. **Datos comunes intactos** (en rondas de datos propios, solo lo que fija la ronda). No se modifican `historical`, los datos capturados de `market` ni el horizonte de
    proyección. Si falta un dato, se marca `[DATO PENDIENTE]`; no se inventa ni se sustituye por otra fuente.
 3. **Motor común.** El modelo corre con `tools/modelo` sin modificarlo, para que los envíos sean comparables.
 4. **Umbrales comunes** de recomendación (`calificaciones` en `research/config.yaml`): no se cambian durante la ronda.
