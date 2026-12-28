@@ -1,6 +1,7 @@
 # Marco de priorización de cobertura
 
-No es posible cubrir toda la BMV a la vez. El Head of Research prioriza con este marco y lo revisa cada mes
+No es posible cubrir todo un mercado a la vez. Este marco usa el mercado actual, la BMV; en otro mercado se usa su índice. Las empresas
+que pide una ronda de Conclave no pasan por esta priorización. El Head of Research prioriza con este marco y lo revisa cada mes
 (o cuando el usuario cambie objetivos). El resultado se refleja en `research/universo.yaml` (`prioridad`) y en
 `research/pipeline.md` (olas).
 

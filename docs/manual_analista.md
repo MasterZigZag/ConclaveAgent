@@ -15,7 +15,7 @@ archivo del agente (`.claude/agents/analyst-<sector>.md`).
 ## Inicio de cobertura
 
 1. `python -m tools.modelo nuevo <TICKER> --sector <sector> --tipo <corporativo|banco|fibra>` (si no existe).
-2. **Fuentes:** reportes anuales y trimestrales (BMV Emisnet / RI), presentaciones a inversionistas,
+2. **Fuentes:** reportes anuales y trimestrales (BMV Emisnet / RI; en otro mercado, su bolsa o regulador), presentaciones a inversionistas,
    datos sectoriales oficiales. Registra cada una en `fuentes.md` (URL + fecha). Datos no disponibles:
    `[DATO PENDIENTE: ...]`, nunca inventados.
 3. **Históricos** (5 años si es posible) en `modelo.yaml`; cuadra contra los reportes. Último trimestre en

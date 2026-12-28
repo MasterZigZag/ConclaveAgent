@@ -1,7 +1,7 @@
 # Arquitectura: consenso de múltiples equipos de agentes
 
 Diseño acordado con el usuario el 2026-12-02. Objetivo de largo plazo: varios equipos de agentes (con distintos
-modelos y herramientas) cubren la BMV de forma independiente; sus pronósticos se consolidan en una base de datos
+modelos y herramientas) cubren las mismas empresas (hoy, de la BMV) de forma independiente; sus pronósticos se consolidan en una base de datos
 para medir el consenso y la precisión de cada equipo. La base debe soportar decenas de equipos.
 
 ## 1. Decisiones vigentes

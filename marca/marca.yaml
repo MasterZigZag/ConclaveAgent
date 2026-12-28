@@ -4,7 +4,7 @@
 casa:
   nombre: "Tu Casa Research"
   nombre_corto: "Tu Casa"
-  lema: "Research de renta variable mexicana"
+  lema: "Research de renta variable"
   contacto: null            # correo o sitio para la portada (opcional)
 
 logo: marca/logo.svg        # SVG (preferido) o PNG; se incrusta en el encabezado

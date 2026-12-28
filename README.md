@@ -1,13 +1,13 @@
 # ConclaveAgent: una casa de equity research operada por agentes
 
-ConclaveAgent es la plantilla abierta de Conclave para montar un **equipo de equity research de la Bolsa Mexicana de Valores
-(BMV) formado por agentes de IA**. Trae las instrucciones de cada rol, los manuales de la casa, un motor de
+ConclaveAgent es la plantilla abierta de Conclave para montar un **equipo de equity research formado por agentes de
+IA**. Cubre las empresas que pide cada ronda de Conclave: hoy, emisoras de la Bolsa Mexicana de Valores (BMV). Trae las instrucciones de cada rol, los manuales de la casa, un motor de
 modelos financieros, las plantillas de reportes, un editor que produce PDF y la base de datos de la casa (SQLite).
 
 Tú haces de director: le hablas al Head of Research en español y él coordina al resto del equipo.
 
-> **English summary.** ConclaveAgent is the open template of Conclave for running a sell-side style equity research team for
-> Mexican equities with AI agents (built for Claude Code; `AGENTS.md` is the entry point for other harnesses).
+> **English summary.** ConclaveAgent is the open template of Conclave for running a sell-side style equity research team
+> with AI agents, covering the companies each Conclave round asks for (today, Mexican equities; built for Claude Code; `AGENTS.md` is the entry point for other harnesses).
 > It ships the agent instructions, the house manuals, a Python valuation engine (corporate, bank and REIT
 > models, 5+ year projections, 12-month price targets, Monte Carlo), report templates, a PDF editor and the
 > house database (SQLite). All working documents are in Spanish. MIT licensed. Nothing here is investment
@@ -42,8 +42,8 @@ Conclave en ese repositorio. Si prefieres hacerlo a mano, sigue «Primeros pasos
 | Agente | Rol |
 |---|---|
 | **Head of Research** (sesión principal) | Prioriza cobertura, coordina, reta a los analistas, aprueba y es tu punto de contacto |
-| `macro-economist` | Economía mexicana; supuestos macro de la casa (tasas, tipo de cambio, PIB, inflación) |
-| `strategist` | Sectores atractivos de la BMV, IPC objetivo, portafolio modelo |
+| `macro-economist` | Economía de los mercados cubiertos (hoy, México); supuestos macro de la casa (tasas, tipo de cambio, PIB, inflación) |
+| `strategist` | Sectores más atractivos del mercado cubierto, índice objetivo (hoy, el IPC), portafolio modelo |
 | `analyst-consumo` | Autoservicios, bebidas, alimentos, retail |
 | `analyst-financiero` | Bancos, seguros, bolsa, microfinanzas |
 | `analyst-telecom-medios` | Telecom, cable, medios, torres |
@@ -67,6 +67,21 @@ Las instrucciones de cada rol están en `.claude/agents/`. Las reglas de la casa
 | `docs/datos_dashboard.md` | Datos complementarios del dashboard |
 | `docs/arquitectura_consenso.md` | Diseño para comparar varios equipos de agentes entre sí |
 | `docs/consenso_a_ciegas.md` | Cómo participa una casa en un consenso a ciegas: datos, reglas y entregables |
+
+## Qué empresas puede cubrir
+
+La lista la pone Conclave en cada ronda. Los roles, el proceso y los modelos sirven para una empresa de cualquier país, pero el motor
+todavía está calibrado para México:
+
+| Pieza | Hoy | Para otros mercados |
+|---|---|---|
+| Moneda del modelo | MXN o USD | Otras monedas, todavía no |
+| Moneda del precio | La del modelo, o MXN con un modelo en USD | Otras conversiones, todavía no |
+| Costo de capital | Riesgo país e inflación de México, y Ke de la casa en MXN | Falta que dependan del país de la empresa |
+| Beta e índice | Contra el IPC de la BMV | Falta elegir el índice de cada mercado |
+| Año fiscal | Calendario (cierre en diciembre) | Otros cierres, todavía no |
+
+Mientras tanto, las rondas solo incluyen empresas que el motor admite.
 
 ## Consenso a ciegas
 

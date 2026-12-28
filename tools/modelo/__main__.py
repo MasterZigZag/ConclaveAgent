@@ -263,7 +263,7 @@ def cmd_fotos() -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m tools.modelo", description="Motor de modelos financieros BMV")
+    ap = argparse.ArgumentParser(prog="python -m tools.modelo", description="Motor de modelos financieros")
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("correr", "validar"):
         sp = sub.add_parser(name)

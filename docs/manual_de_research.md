@@ -31,7 +31,7 @@ Ningún modelo se publica con supuestos macro en estado distinto a `vigente`.
 
 ```
 research/
-  universo.yaml                 universo BMV, prioridad y estado de cobertura (Head)
+  universo.yaml                 universo cubierto (hoy, BMV), prioridad y estado de cobertura (Head)
   pipeline.md                   tablero de trabajo (Head)
   bitacora.md                   decisiones (Head)
   config.yaml                   parámetros de la casa: umbrales de recomendación y alertas (Head)
@@ -57,7 +57,7 @@ Sectores (carpetas): `consumo`, `financiero`, `telecom_medios`, `materiales`, `i
 ## 3. Integridad de la información (no negociable)
 
 1. **Nunca inventar datos.** Cada cifra histórica sale de una fuente citada (reporte trimestral/anual en BMV
-   Emisnet, sitio de RI de la emisora, CNBV, Banxico, INEGI, AMAI, ANTAD, ASA, etc.). Se registra en `fuentes.md`
+   Emisnet, sitio de RI de la emisora, CNBV, Banxico, INEGI, AMAI, ANTAD, ASA, etc.; en otro mercado, su bolsa, su regulador y sus fuentes oficiales). Se registra en `fuentes.md`
    con URL y fecha de consulta.
 2. Si un dato no se puede obtener, se marca `[DATO PENDIENTE: descripción]` y se reporta al Head. No se
    aproxima en silencio. Si se usa una estimación, se etiqueta como tal y se explica cómo se obtuvo.

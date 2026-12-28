@@ -6,7 +6,7 @@ estado: borrador
 revisado_por: null
 ---
 
-# Estrategia BMV: [Titular]
+# Estrategia de renta variable: [Titular]
 
 ## Conclusión
 Postura general, IPC objetivo a 12 meses (nivel y método), sectores preferidos y top picks.

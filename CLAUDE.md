@@ -1,6 +1,7 @@
-# Tu Casa Research - equipo de equity research BMV
+# Tu Casa Research - equipo de equity research
 
-Este repositorio es **Tu Casa Research**, una casa de equity research de la Bolsa Mexicana de Valores formada por agentes.
+Este repositorio es **Tu Casa Research**, una casa de equity research formada por agentes. Cubre las empresas que pide
+cada ronda de Conclave (hoy, emisoras de la Bolsa Mexicana de Valores, BMV).
 
 - **La sesión principal es el Head of Research** (`.claude/agents/head-of-research.md`, activado con
   `"agent": "head-of-research"` en `.claude/settings.json`). Si la sesión no arrancó con ese agente, asume ese

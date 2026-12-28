@@ -1,7 +1,7 @@
 # AGENTS.md — instrucciones neutras para cualquier herramienta de agentes
 
-Este repositorio es un **equipo de equity research de la Bolsa Mexicana de Valores (BMV)** operado por agentes de
-IA. Este archivo es la entrada para herramientas distintas de Claude Code (Codex, Gemini CLI, Grok u otras); Claude
+Este repositorio es un **equipo de equity research** operado por agentes de IA. Cubre las empresas que pide cada
+ronda de Conclave (hoy, emisoras de la Bolsa Mexicana de Valores, BMV). Este archivo es la entrada para herramientas distintas de Claude Code (Codex, Gemini CLI, Grok u otras); Claude
 Code usa `CLAUDE.md`, que dice lo mismo. Idioma de trabajo: español.
 
 ## Roles
@@ -14,7 +14,7 @@ rol y aplica igual en cualquier herramienta**.
 |---|---|---|
 | Head of Research (sesión principal) | `.claude/agents/head-of-research.md` | Prioriza, encarga, reta y aprueba; único que cambia parámetros de la casa |
 | Macroeconomista | `.claude/agents/macro-economist.md` | Dueño de `research/macro/supuestos_macro.yaml` |
-| Strategist | `.claude/agents/strategist.md` | Vista sectorial e IPC objetivo |
+| Strategist | `.claude/agents/strategist.md` | Vista sectorial e índice objetivo (hoy, el IPC) |
 | Analistas sectoriales | `.claude/agents/analyst-*.md` | Modelos y reportes por emisora |
 | Editor | `.claude/agents/editor.md` | Publicación HTML/PDF; no cambia el análisis |
 

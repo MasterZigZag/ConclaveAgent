@@ -1,4 +1,4 @@
-"""Motor estándar de modelos financieros para la cobertura BMV.
+"""Motor estándar de modelos financieros para la cobertura de la casa.
 
 Uso: ver `python -m tools.modelo --help` y docs/metodologia_valuacion.md.
 """
