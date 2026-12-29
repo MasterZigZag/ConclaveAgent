@@ -132,6 +132,10 @@ Antes de enviar, `research/equipo.yaml` debe traer la identidad de la casa: `id`
 1. `research/cobertura/<sector>/<TICKER>/modelo.yaml` completo.
 2. `notas.md` en la misma carpeta: tesis, supuestos clave y su porqué, cómo se fijó el Ke, riesgos, qué cambiaría la
    opinión y los retos que la casa se hizo.
+   **Desde la A4 es el reporte de la emisora y lleva el mismo formato en todas las casas** (la ronda lo dice con `formato_notas: 1` en su
+   `ronda.yaml`). `bajar` deja el archivo con los títulos: recomendación y precio objetivo, tesis, estimados, supuestos clave, costo de capital,
+   valuación, riesgos, qué cambiaría la opinión y datos pendientes. `verificar` dice qué sección falta o está vacía, y comprueba que la
+   recomendación, el precio objetivo y el rendimiento escritos sean los del modelo. No se pide un largo mínimo de páginas. En A1, A2 y A3 es opcional.
 3. El envío `research/envios/rondas/<ronda>/<equipo>_<fecha>_<hash>.json` (esquema v1, con la huella de la ronda).
 
 **Entrega en una ronda por invitación:** cada casa trabaja en su propio repositorio privado, creado a partir de la

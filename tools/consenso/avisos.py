@@ -18,7 +18,8 @@ from pathlib import Path
 
 import yaml
 
-from . import REPO_ROOT, ErrorConsenso, _equipo, cargar_ronda, huella_ronda, ruta_modelo
+from .notas import FORMATO as FORMATO_NOTAS
+from . import REPO_ROOT, ErrorConsenso, _equipo, base_notas, cargar_ronda, huella_ronda, ruta_modelo
 
 URL = "https://github.com/MasterZigZag/conclave-public.git"
 RAMA, REF = "main", "refs/conclave/publico"
@@ -149,7 +150,9 @@ def _quitar_base(ronda_id: str, ticker: str, casa: Path) -> None:
     ronda = cargar_ronda(ronda_id, casa)
     base = ronda["dir"] / ticker / "modelo_base.yaml"
     ruta = ruta_modelo(casa, next(e for e in ronda["emisoras"] if e["ticker"] == ticker), ronda_id)
-    if base.exists() and ruta.exists() and ruta.read_bytes() == base.read_bytes() and [p for p in ruta.parent.rglob("*") if p.is_file()] == [ruta]:
+    if base.exists() and ruta.exists() and ruta.read_bytes() == base.read_bytes() and all(
+            p == ruta or (p == ruta.parent / "notas.md" and p.read_text(encoding="utf-8", errors="replace") == base_notas(ronda, ticker))
+            for p in ruta.parent.rglob("*") if p.is_file()):
         shutil.rmtree(ruta.parent)
 
 
@@ -195,12 +198,18 @@ def traer(ronda_id: str, casa: Path = REPO_ROOT) -> str:
         final = casa / "rondas" / ronda_id
         final.parent.mkdir(exist_ok=True)
         intactos = _sin_empezar(casa, ronda_id)
+        vieja = cargar_ronda(ronda_id, casa) if intactos else None
+        sin_notas = {t for t, r in intactos.items() if not (n := r.parent / "notas.md").exists()
+                     or (n.is_file() and n.read_text(encoding="utf-8", errors="replace") == base_notas(vieja, t))}
         if final.exists():            # la definición es de Conclave: el trabajo de la casa nunca vive aquí
             shutil.rmtree(final)
         shutil.copytree(raiz / "rondas" / ronda_id, final)
     for ticker, ruta in intactos.items():     # la ronda cambió y la casa no había empezado: recibe el modelo nuevo
         if (final / ticker / "modelo_base.yaml").exists():
             shutil.copy2(final / ticker / "modelo_base.yaml", ruta)
+            nueva = cargar_ronda(ronda_id, casa)
+            if ticker in sin_notas and nueva.get("formato_notas") == FORMATO_NOTAS:
+                (ruta.parent / "notas.md").write_text(base_notas(nueva, ticker), encoding="utf-8")
             for p in (x for x in (final / ticker).iterdir() if x.is_file() and x.name != "modelo_base.yaml"):
                 (ruta.parent / "insumos").mkdir(exist_ok=True)
                 shutil.copy2(p, ruta.parent / "insumos" / p.name)

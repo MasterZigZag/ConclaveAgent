@@ -122,6 +122,28 @@ def test_issues_no_se_repiten(mundo, monkeypatch):
     assert canal.abrir_issues(casa) == ["[Conclave 1] Abre T1"] and canal.abrir_issues(casa) == []
 
 
+def test_la_plantilla_de_notas_sigue_a_la_ronda(mundo):
+    pub, casa, aviso = mundo
+    r, notas = pub / "rondas" / "T1" / "ronda.yaml", casa / "research" / "cobertura" / "consumo" / "DEMO" / "notas.md"
+    def publica(corte, extra=""):
+        r.write_text(f"id: T1\nfecha_corte: {corte}\nemisoras: [{{ticker: DEMO, sector: consumo}}]\n{extra}", encoding="utf-8")
+        _publicar(pub, [aviso | {"huella": c.huella_ronda(c.cargar_ronda("T1", pub))}])
+        canal.actualizar(casa), canal.traer("T1", casa)
+    canal.traer("T1", casa), c.instalar("T1", casa, casa)
+    assert not notas.exists()
+    publica("2026-01-03", "formato_notas: 1\n")                                 # la ronda cambió y la casa no había empezado
+    assert "2026-01-03" in notas.read_text(encoding="utf-8")
+    publica("2026-01-04", "formato_notas: 1\n")
+    assert "2026-01-04" in notas.read_text(encoding="utf-8")
+    notas.write_bytes("Opinión de la casa".encode("latin-1"))
+    publica("2026-01-05", "formato_notas: 1\n")
+    canal.anotar("T1", "DEMO", "no_participa", casa=casa)
+    assert notas.read_bytes().startswith(b"Opini")                              # lo que escribió la casa no se toca
+    notas.write_text(c.base_notas(c.cargar_ronda("T1", casa), "DEMO"), encoding="utf-8")
+    canal.anotar("T1", "DEMO", "no_participa", casa=casa)
+    assert not notas.parent.exists()
+
+
 def test_una_casa_nueva_recibe_un_solo_mensaje():
     a = {"id": 1, "titulo": "Abre T1", "tipo": "ronda_abierta", "ronda": "T1", "vigente_hasta": "2027-02-01"}
     todos = [a, a | {"id": 2, "titulo": "Abre T0", "ronda": "T0", "vigente_hasta": "2027-01-01"}, a | {"id": 3, "titulo": "Vieja", "vigente_hasta": "2020-01-01"},

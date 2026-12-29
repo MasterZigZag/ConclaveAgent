@@ -24,6 +24,8 @@ import yaml
 from tools.modelo import ModelError, core, run_model
 from tools.modelo import envio as _envio
 
+from . import notas as _notas
+
 REPO_ROOT = core.REPO_ROOT
 ID_PLANTILLA = "tu-casa"          # id de equipo con el que viene la plantilla: hay que cambiarlo antes de enviar
 META_FIJA = ("ticker", "serie", "sector", "model_type", "currency", "units", "projection_years", "country", "fiscal_year_end_month")
@@ -108,6 +110,12 @@ def _equipo(casa: Path) -> dict:
     return yaml.safe_load(p.read_text(encoding="utf-8")) or {}
 
 
+def base_notas(ronda: dict, ticker: str) -> str:
+    """`notas.md` con los títulos del formato, para llenar."""
+    t = _notas.BASE.read_text(encoding="utf-8")
+    return t.replace("{ticker}", ticker).replace("{ronda}", ronda["id"]).replace("{corte}", ronda["fecha_corte"])
+
+
 # --------------------------------------------------------------------------- participante: bajar
 
 def instalar(ronda_id: str, casa: Path = REPO_ROOT, origen: Path = REPO_ROOT, emisoras: list[str] | None = None,
@@ -132,6 +140,9 @@ def instalar(ronda_id: str, casa: Path = REPO_ROOT, origen: Path = REPO_ROOT, em
         (destino.parent / "insumos").mkdir(exist_ok=True)
         for p in sorted(x for x in paquete.iterdir() if x.is_file() and x.name != "modelo_base.yaml"):
             shutil.copy2(p, destino.parent / "insumos" / p.name)
+        notas = destino.parent / "notas.md"
+        if ronda.get("formato_notas") == _notas.FORMATO and not notas.exists():
+            notas.write_text(base_notas(ronda, em["ticker"]), encoding="utf-8")
         avisos.append(f"{em['ticker']}: modelo base en {destino.relative_to(casa)} e insumos en insumos/")
     macro = ronda["dir"] / str(ronda.get("macro_referencia") or "")
     if ronda.get("macro_referencia") and macro.exists():
@@ -260,7 +271,10 @@ def verificar(ronda_id: str, casa: Path = REPO_ROOT, origen: Path = REPO_ROOT, e
             if not _texto((modelo.get("valuation") or {}).get("rationale")):
                 problemas.append("valuation.rationale: falta el razonamiento de la valuación")
             if not (ruta.parent / "notas.md").exists():
-                problemas.append("falta notas.md (tesis, supuestos, cómo se fijó el Ke, riesgos)")
+                problemas.append("falta notas.md: copia tools/consenso/notas_base.md junto al modelo y llena sus secciones" if ronda.get("formato_notas") is not None
+                                 else "falta notas.md (tesis, supuestos, cómo se fijó el Ke, riesgos)")
+            elif ronda.get("formato_notas") is not None:
+                problemas += _notas.problemas(ruta.parent / "notas.md", resumen, ronda["formato_notas"])
             out[t] = {"estado": "con_problemas" if problemas else "ok", "problemas": problemas, "resumen": resumen}
     return out
 

@@ -44,7 +44,7 @@ research/
       modelo.yaml               modelo (insumos + supuestos + valuación)
       output/                   generado: modelo_<TICKER>.xlsx, resumen.json, resumen.md
       fuentes.md                bitácora de fuentes consultadas (con URL y fecha)
-      notas.md                  tesis viva, KPIs a vigilar, preguntas abiertas
+      notas.md                  tesis viva, KPIs a vigilar, preguntas abiertas; en rondas de Conclave desde A4, el reporte con formato
       reportes/AAAA-MM-DD_<tipo>.md
 templates/                      plantillas de reportes
 marca/                          identidad de la casa: nombre, logo, colores, tipografía (editor)
