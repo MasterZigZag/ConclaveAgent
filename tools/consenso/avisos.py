@@ -223,6 +223,25 @@ def cuerpo_issue(a: dict, automatico: bool | None = None) -> str:
     return f"{a['texto']}{pasos}\n\n{cierre}\n"
 
 
+def cubiertos(titulos: list[str]) -> set[int]:
+    """Avisos que ya tienen issue: «[Conclave 4] …» cubre uno; «[Conclave 1-5] …», el mensaje de bienvenida, los cubre todos."""
+    hallados = (re.match(r"\[Conclave (?:(\d{1,5})-)?(\d{1,5})\]", t) for t in titulos)
+    return {n for m in hallados if m for n in range(int(m[1] or m[2]), int(m[2]) + 1)}
+
+
+def resumen(todos: list[dict], hoy: str | None = None) -> tuple[str, str]:
+    """(marca, cuerpo) de un solo mensaje para una casa nueva, en lugar de un issue por cada aviso publicado antes de que llegara."""
+    hoy = hoy or dt.date.today().isoformat()
+    vigentes = [a for a in todos if not a["vigente_hasta"] or a["vigente_hasta"] >= hoy]
+    cerradas = {a["ronda"] for a in todos if a["tipo"] == "cierre"}
+    abiertas = sorted((a for a in vigentes if a["tipo"] == "ronda_abierta" and a["ronda"] not in cerradas), key=lambda a: a["vigente_hasta"] or "9999")
+    otros = [a for a in vigentes if a["tipo"] != "ronda_abierta"]
+    L = ["**Rondas abiertas**, la que cierra primero al principio:", "", *(f"- {a['titulo']}" for a in abiertas)] if abiertas else ["No hay rondas abiertas."]
+    L += ["", "**Otros avisos vigentes:**", "", *(f"- {a['titulo']}" for a in otros)] if otros else []
+    L += ["", "Para leerlos completos: `python -m tools.consenso avisos`. Para saber qué sigue: `python -m tools.consenso siguiente`."]
+    return f"[Conclave 1-{max((a['id'] for a in todos), default=1)}]", "\n".join(L) + "\n"
+
+
 def _gh(casa: Path, *args: str) -> str:
     r = subprocess.run(["gh", *args], cwd=casa, capture_output=True, text=True, timeout=60)
     if r.returncode:
@@ -252,15 +271,18 @@ def bloqueadas(casa: Path = REPO_ROOT, issues: bool = False) -> list[str]:
 
 
 def abrir_issues(casa: Path = REPO_ROOT) -> list[str]:
-    """Abre un issue por aviso pendiente en el repositorio de la casa (GitHub Actions). No repite los que ya existen."""
+    """Abre un issue por aviso pendiente en el repositorio de la casa (GitHub Actions); a una casa nueva, uno solo con todos. No repite."""
     def gh(*args: str) -> str:
         return _gh(casa, *args)
     solo = modo(casa) == "automatico" if (casa / "research" / "equipo.yaml").exists() else False
     ya = [i["title"] for i in json.loads(gh("issue", "list", "--state", "all", "--limit", "1000", "--json", "title"))]
-    nuevos = []
-    for a in pendientes(casa):
-        if any(t.startswith(f"[Conclave {a['id']}]") for t in ya):
-            continue
+    nuevos, hechos = [], cubiertos(ya)
+    faltan = [a for a in pendientes(casa) if a["id"] not in hechos]
+    if not hechos and len(faltan) > 1:
+        marca, cuerpo = resumen(avisos(casa))
+        gh("issue", "create", "--title", f"{marca} Avisos de Conclave para tu casa", "--body", cuerpo)
+        return [f"{marca} Avisos de Conclave para tu casa"]
+    for a in faltan:
         gh("issue", "create", "--title", titulo_issue(a), "--body", cuerpo_issue(a, solo))
         nuevos.append(titulo_issue(a))
     return nuevos

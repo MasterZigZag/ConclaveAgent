@@ -122,6 +122,15 @@ def test_issues_no_se_repiten(mundo, monkeypatch):
     assert canal.abrir_issues(casa) == ["[Conclave 1] Abre T1"] and canal.abrir_issues(casa) == []
 
 
+def test_una_casa_nueva_recibe_un_solo_mensaje():
+    a = {"id": 1, "titulo": "Abre T1", "tipo": "ronda_abierta", "ronda": "T1", "vigente_hasta": "2027-02-01"}
+    todos = [a, a | {"id": 2, "titulo": "Abre T0", "ronda": "T0", "vigente_hasta": "2027-01-01"}, a | {"id": 3, "titulo": "Vieja", "vigente_hasta": "2020-01-01"},
+             a | {"id": 4, "titulo": "Cambio X", "tipo": "cambio"}]
+    marca, cuerpo = canal.resumen(todos, "2026-12-28")
+    assert marca == "[Conclave 1-4]" and cuerpo.index("Abre T0") < cuerpo.index("Abre T1") < cuerpo.index("Cambio X") and "Vieja" not in cuerpo
+    assert canal.cubiertos([f"{marca} Tu casa ya está inscrita", "[Conclave 6] Otro", "[Conclave A2 abc] Revisión", "[Conclave solicitud] x"]) == {1, 2, 3, 4, 6}
+
+
 # --------------------------------------------------------------------------- alta de una casa y siguiente paso
 
 def _plantilla(casa):
