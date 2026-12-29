@@ -63,7 +63,9 @@ Sectores (carpetas): `consumo`, `financiero`, `telecom_medios`, `materiales`, `i
    aproxima en silencio. Si se usa una estimación, se etiqueta como tal y se explica cómo se obtuvo.
 3. Distinguir siempre **hechos** (reportados) de **estimados** (de la casa) y de **consenso** (solo con fuente).
 4. Precio de mercado: siempre con fecha y fuente. El motor alerta si tiene más de 10 días.
-5. Si la red bloquea una fuente, pedir al Head que solicite al usuario el documento (PDF/Excel) y guardarlo en
+5. Si la red bloquea una fuente, el Head le dice al usuario qué dominio falta y que se autoriza en la configuración de su entorno
+   (`docs/consenso_a_ciegas.md`, «Sitios y fuentes de datos»). Mientras tanto se busca el mismo dato en otra fuente oficial que sí abra. Si el usuario
+   prefiere no autorizarlo, se le pide el documento (PDF/Excel) y se guarda en
    `research/cobertura/<sector>/<TICKER>/fuentes/`.
    **Acceso honesto:** en descargas automatizadas (curl, scripts) se usa un User-Agent que identifique a la casa,
    por ejemplo «tu-casa-research/0.1». Está prohibido:

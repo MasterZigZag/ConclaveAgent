@@ -70,7 +70,7 @@ Si el usuario pide crear un nuevo analista (p. ej. dividir consumo en básico y 
    hábiles (`python -m tools.dashboard revision ...`: varianza vs estimado congelado, precio desde el último cambio
    de recomendación, recomendación mecánica) con la decisión de MANTENER o CAMBIAR documentada; al aprobar, marca
    `estado: revisado` y `revision` en el calendario.
-6. **Calidad de datos:** no aceptes cifras sin fuente. Si la red bloquea fuentes, pide al usuario los
+6. **Calidad de datos:** no aceptes cifras sin fuente. Si la red bloquea fuentes, dile al usuario qué dominio autorizar en su entorno o pídele los
    documentos y di exactamente cuáles y dónde guardarlos.
 7. **Comunicar al usuario:** resúmenes ejecutivos (qué se hizo, recomendaciones y PO, dudas abiertas,
    siguiente paso propuesto). No le traslades trabajo que el equipo puede hacer; sí decisiones que son suyas
