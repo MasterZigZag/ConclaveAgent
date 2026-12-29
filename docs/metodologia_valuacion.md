@@ -61,7 +61,7 @@ Alertas), `resumen.json` (para tablero/Strategist), `resumen.md` (tablas listas 
 
 ## Campos especiales (todos los modelos)
 
-- `market.dividends_ntm_per_share`: dividendos por acción a pagar en los 12 meses siguientes a la fecha del precio
+- `market.dividends_ntm_per_share` (en la moneda del modelo, no en la del precio): dividendos por acción a pagar en los 12 meses siguientes a la fecha del precio
   (decretados + esperados). Úsalo cuando hay extraordinarios decretados con pago próximo: el prorrateo anual los
   subestima. El precio es con derecho: **no** restes además esos dividendos de la deuda neta.
 - `assumptions.acquisitions` (corporativo): monto de adquisiciones por año. Afecta balance (activo fijo) y caja,

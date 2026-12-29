@@ -289,7 +289,7 @@ def test_una_emisora_bloqueada_no_frena_y_cerca_del_cierre_se_envia_lo_listo(mun
     monkeypatch.setattr(alta, "cargar_ronda", lambda *a: real(*a) | {"emisoras": [{"ticker": t, "sector": "consumo"} for t in ver]})
     monkeypatch.setattr(alta, "verificar", lambda r, o, c_, ts: {t: ver[t] for t in ts})
     monkeypatch.setattr(alta, "huella_ronda", lambda r: aviso["huella"])
-    monkeypatch.setattr(alta, "ruta_modelo", lambda *a: casa / "m.yaml")
+    monkeypatch.setattr(alta, "ruta_trabajo", lambda *a: casa / "m.yaml")
     monkeypatch.setattr(alta, "ruta_aparte", lambda *a: casa)
     monkeypatch.setattr(alta, "_por_subir", lambda *a: None)
     monkeypatch.setattr(alta, "_dias", lambda *a: 10)

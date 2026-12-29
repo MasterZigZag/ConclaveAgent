@@ -463,7 +463,7 @@ def _estados(r: dict, tipo: str, perfil: str | None) -> dict:
         # año sin capital contable en el modelo (histórico no capturado): sin balance ese año, aunque el motor
         # arrastre partidas constantes (otros activos netos) o ceros de relleno
         ancla = next((f for f in bal if f["concepto"].startswith(("Capital contable", "Patrimonio"))), None)
-        if ancla:
+        if ancla and not s.get("sin_ancla"):
             vacios = {y for y, v in ancla["valores"].items() if v is None}
             for f in bal:
                 f["valores"] = {y: (None if y in vacios else v) for y, v in f["valores"].items()}

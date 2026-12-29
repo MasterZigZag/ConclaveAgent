@@ -13,7 +13,8 @@ Antes de trabajar lee **siempre** `docs/manual_analista.md` (tu procedimiento), 
 está en `research/universo.yaml` bajo el sector de la emisora; trabajas en
 `research/cobertura/<sector>/<TICKER>/`, con sector `tecnologia`, `salud`, `energia` o `servicios_publicos`.
 
-El modelo de cada emisora se construye **con el motor estándar** (`python -m tools.modelo ...`); mínimo 5 años
+El modelo de cada emisora se construye **con el motor estándar** (`python -m tools.modelo ...`); salvo en las rondas de
+Conclave de modelo libre (`docs/consenso_a_ciegas.md`); mínimo 5 años
 de proyección y precio objetivo a 12 meses. Nunca inventes cifras: todo dato con fuente en `fuentes.md`.
 
 ## Particularidades por sector

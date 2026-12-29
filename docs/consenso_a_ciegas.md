@@ -74,6 +74,37 @@ fechas, precio al corte, umbrales, horizonte y **definiciones comunes** (en el e
 - El organizador compara los datos entre casas. Si uno se aparta, pedirá revisarlo contra tu fuente, sin decir qué
   pusieron las demás. Diferir no es motivo de rechazo: no tener fuente, sí.
 
+### Rondas de modelo libre
+
+Si `ronda.yaml` dice `modelo: libre`, **Conclave fija los hechos y el formato de la entrega; cómo modelar y valuar es de cada casa**: por
+volumen y precio, por segmento, desde el mercado o la economía, con hoja de cálculo o con código. No hay `modelo_base.yaml` y el motor
+estándar es opcional. Lo que cambia respecto del resto de este documento:
+
+| Archivo | Quién lo hace | Dónde |
+|---|---|---|
+| `ficha.yaml`: precio, acciones, deuda neta e históricos oficiales | Conclave | `rondas/<id>/<TICKER>/` |
+| `insumos/datos_<ticker>.md`: definiciones, detalle y fuentes de los hechos | Conclave | `bajar` lo deja junto a tu entrega |
+| `entrega.yaml`: tus estimados por año, tus métodos de valuación con su peso y tu costo de capital | La casa | `research/consenso/<id>/<TICKER>/` |
+| `modelo/`: tu modelo con el cálculo completo, en el formato que quieras (hasta 10 MB y 60 archivos, sin archivos ocultos) | La casa | junto a `entrega.yaml` |
+| `notas.md`: el reporte | La casa | junto a `entrega.yaml` |
+
+1. `bajar <ronda>` deja `entrega.yaml` para llenar. Trae el nombre y la unidad de cada cifra, y cuáles son opcionales.
+2. Haz tu modelo como quieras y guárdalo en `modelo/`. Escribe los resultados en `entrega.yaml`.
+3. **El precio objetivo, el rendimiento y la recomendación no se escriben.** Salen de tus métodos y pesos, con los umbrales comunes de la ronda;
+   `verificar <ronda>` te los dice.
+4. Puedes usar uno o varios métodos: flujo descontado, múltiplos, suma de partes, valor de los activos, escenarios u otro con su nombre. El
+   costo de capital solo se pide si tu método lo usa.
+5. `verificar` comprueba que las cifras cuadren: años completos, unidades, utilidad por acción contra utilidad y acciones, EBITDA contra
+   ingresos y pesos que sumen 1. No juzga el método. También da avisos de cifras raras: no impiden entregar, pero confírmalas.
+6. La página muestra el promedio de una serie opcional o de un costo de capital solo si lo entregaron todas las casas. En las FIBRAs, el valor contable por CBFI
+   estimado usa los CBFIs que resultan de dividir FFO entre FFO por CBFI.
+
+**Si prefieres el motor estándar:** `python -m tools.consenso convertir <ronda> <TICKER>` deja `modelo/modelo.yaml` con los hechos ya puestos. Llena
+los supuestos y vuelve a correrlo: reemplaza `estimados` y `valuacion` de `entrega.yaml` con el resultado. Después completa el enfoque y la explicación de cada método.
+
+Conclave no abre ni ejecuta tu modelo para aceptar la entrega: revisa la entrega y conserva una copia de los archivos. Por eso el cálculo debe
+poder seguirse en `modelo/` y el razonamiento, en `notas.md`.
+
 ## 3. Qué decide cada casa
 
 - Supuestos operativos y financieros: crecimiento, márgenes, capex, capital de trabajo, impuestos, costo de la
@@ -96,20 +127,22 @@ fechas, precio al corte, umbrales, horizonte y **definiciones comunes** (en el e
    al repositorio de esa casa.
 2. **Datos comunes intactos** (en rondas de datos propios, solo lo que fija la ronda). No se modifican `historical`, los datos capturados de `market` ni el horizonte de
    proyección. Si falta un dato, se marca `[DATO PENDIENTE]`; no se inventa ni se sustituye por otra fuente.
-3. **Motor común.** El modelo corre con `tools/modelo` sin modificarlo, para que los envíos sean comparables.
+3. **Motor común.** El modelo corre con `tools/modelo` sin modificarlo, para que los envíos sean comparables. No aplica en las rondas de modelo libre.
 4. **Umbrales comunes** de recomendación (`calificaciones` en `research/config.yaml`): no se cambian durante la ronda.
-5. **Todo supuesto lleva su porqué**, en `rationale` del modelo y en `notas.md`.
+5. **Todo supuesto lleva su porqué**, en `rationale` del modelo y en `notas.md` (en modelo libre, en `explicacion` y `notas.md`).
 6. **Reto interno antes de enviar:** supuestos contra la historia y el macro, peso del valor terminal, retorno
    implícito en perpetuidad, múltiplo contra historia y pares, alertas del motor.
 
 Qué obliga de los manuales en una ronda de consenso: las reglas de datos y fuentes (`docs/manual_de_research.md`),
-el uso del motor y sus campos (`docs/metodologia_valuacion.md`) y este documento. Los criterios de valuación de la
+el uso del motor y sus campos (`docs/metodologia_valuacion.md`; no aplica en modelo libre) y este documento. Los criterios de valuación de la
 metodología (beta contra 1, retorno terminal igual al costo de capital, tratamiento de minoritarios, entre otros)
 son la práctica de la casa que escribió la plantilla: cada casa decide si los adopta. El Ke en
 `research/config.yaml` lo fija el Head de la casa; el analista no toca ese archivo.
 Los métodos opcionales que no se usen (p. ej. `pe_target`) se borran del modelo en vez de dejarse en `null`.
 
 ## 5. Cómo se participa: comandos y entregables
+
+En una ronda de modelo libre sigue los pasos de «Rondas de modelo libre»; los comandos son los mismos.
 
 Las rondas se publican en el repositorio público de Conclave (`conclave-public`); `python -m tools.consenso avisos` dice cuáles
 hay y `traer <ronda>` copia una a tu casa y comprueba su huella. Quedan en `rondas/<id>/` (definición en `ronda.yaml`, instrucciones en `LEEME.md`, un paquete por
@@ -129,7 +162,7 @@ python -m tools.consenso enviar <ronda>         # arma tu envío con las emisora
 Antes de enviar, `research/equipo.yaml` debe traer la identidad de la casa: `id` único, nombre, herramienta
 (`harness`), proveedor y modelo de IA (`modelo_llm`). Lo que se entrega, por emisora:
 
-1. `research/cobertura/<sector>/<TICKER>/modelo.yaml` completo.
+1. `research/cobertura/<sector>/<TICKER>/modelo.yaml` completo. En una ronda de modelo libre, `entrega.yaml` y la carpeta `modelo/`.
 2. `notas.md` en la misma carpeta: tesis, supuestos clave y su porqué, cómo se fijó el Ke, riesgos, qué cambiaría la
    opinión y los retos que la casa se hizo.
    **Desde la A4 es el reporte de la emisora y lleva el mismo formato en todas las casas** (la ronda lo dice con `formato_notas: 1` en su

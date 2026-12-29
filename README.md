@@ -125,7 +125,7 @@ en un commit:
 ```bash
 git remote add plantilla https://github.com/MasterZigZag/conclaveagent.git   # solo la primera vez
 git fetch plantilla main
-git checkout plantilla/main -- tools/consenso tools/estado_sesion.py tools/tests/test_consenso.py tools/tests/test_avisos.py docs/consenso_a_ciegas.md .github/integrar.sh .github/workflows/avisos.yml .github/workflows/entrega.yml .github/workflows/turno.yml
+git checkout plantilla/main -- tools/consenso tools/estado_sesion.py tools/tests/test_consenso.py tools/tests/test_avisos.py tools/tests/test_libre.py tools/modelo/esquemas/envio_v1.schema.json docs/consenso_a_ciegas.md .github/integrar.sh .github/workflows/avisos.yml .github/workflows/entrega.yml .github/workflows/turno.yml
 ```
 
 Eso no toca `research/`. Para que la casa trabaje sola, corre además `python -m tools.consenso modo automatico`, súbelo a la rama

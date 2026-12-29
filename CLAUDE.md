@@ -53,5 +53,6 @@ python -m pytest tools/tests -q
 
 1. Nunca inventar datos: toda cifra con fuente; lo faltante se marca `[DATO PENDIENTE]`.
 2. Todo modelo usa el motor `tools/modelo`, proyecta ≥ 5 años y da precio objetivo a 12 meses.
+   Excepción: las rondas de Conclave de modelo libre (`docs/consenso_a_ciegas.md`).
 3. Los supuestos macro salen de `research/macro/supuestos_macro.yaml`.
 4. Solo el Head aprueba reportes y cambia parámetros de la casa.

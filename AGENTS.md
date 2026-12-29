@@ -39,7 +39,7 @@ Lee y sigue, en este orden: `docs/manual_de_research.md` (manda sobre todo lo de
 
 1. Nunca inventar datos: toda cifra con fuente; lo faltante se marca `[DATO PENDIENTE]`.
 2. Todo modelo usa el motor `tools/modelo` (no hojas de cálculo propias ni cálculos a mano), proyecta ≥ 5 años y
-   da precio objetivo a 12 meses.
+   da precio objetivo a 12 meses. Excepción: las rondas de Conclave de modelo libre (`docs/consenso_a_ciegas.md`).
 3. Los supuestos macro salen de `research/macro/supuestos_macro.yaml`.
 4. Solo el Head aprueba reportes y cambia parámetros de la casa.
 5. **Equipo ciego:** no consultes pronósticos de otros equipos de agentes ni el consenso de la plataforma

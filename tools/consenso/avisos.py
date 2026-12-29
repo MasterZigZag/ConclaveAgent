@@ -19,7 +19,7 @@ from pathlib import Path
 import yaml
 
 from .notas import FORMATO as FORMATO_NOTAS
-from . import REPO_ROOT, ErrorConsenso, _equipo, base_notas, cargar_ronda, huella_ronda, ruta_modelo
+from . import REPO_ROOT, ErrorConsenso, _equipo, base_notas, cargar_ronda, contenido_base, huella_ronda, ruta_trabajo
 
 URL = "https://github.com/MasterZigZag/conclave-public.git"
 RAMA, REF = "main", "refs/conclave/publico"
@@ -148,9 +148,8 @@ def anotar(ronda_id: str, ticker: str, situacion: str, nota: str | None = None, 
 def _quitar_base(ronda_id: str, ticker: str, casa: Path) -> None:
     """Quita el modelo base recién bajado de una emisora que la casa no cubrirá, solo si está intacto y no hay nada más."""
     ronda = cargar_ronda(ronda_id, casa)
-    base = ronda["dir"] / ticker / "modelo_base.yaml"
-    ruta = ruta_modelo(casa, next(e for e in ronda["emisoras"] if e["ticker"] == ticker), ronda_id)
-    if base.exists() and ruta.exists() and ruta.read_bytes() == base.read_bytes() and all(
+    ruta = ruta_trabajo(casa, next(e for e in ronda["emisoras"] if e["ticker"] == ticker), ronda)
+    if ruta.exists() and ruta.read_bytes() == contenido_base(ronda, ticker) and all(
             p == ruta or (p == ruta.parent / "notas.md" and p.read_text(encoding="utf-8", errors="replace") == base_notas(ronda, ticker))
             for p in ruta.parent.rglob("*") if p.is_file()):
         shutil.rmtree(ruta.parent)
@@ -166,8 +165,8 @@ def _sin_empezar(casa: Path, ronda_id: str) -> dict[str, Path]:
         ronda = cargar_ronda(ronda_id, casa)
     except ErrorConsenso:             # la copia anterior está dañada: solo se reemplaza
         return {}
-    rutas = {e["ticker"]: ruta_modelo(casa, e, ronda_id) for e in ronda["emisoras"]}
-    return {t: r for t, r in rutas.items() if (b := ronda["dir"] / t / "modelo_base.yaml").exists() and r.exists() and r.read_bytes() == b.read_bytes()}
+    rutas = {e["ticker"]: ruta_trabajo(casa, e, ronda) for e in ronda["emisoras"]}
+    return {t: r for t, r in rutas.items() if r.exists() and r.read_bytes() == contenido_base(ronda, t)}
 
 
 def traer(ronda_id: str, casa: Path = REPO_ROOT) -> str:
@@ -205,9 +204,11 @@ def traer(ronda_id: str, casa: Path = REPO_ROOT) -> str:
             shutil.rmtree(final)
         shutil.copytree(raiz / "rondas" / ronda_id, final)
     for ticker, ruta in intactos.items():     # la ronda cambió y la casa no había empezado: recibe el modelo nuevo
-        if (final / ticker / "modelo_base.yaml").exists():
-            shutil.copy2(final / ticker / "modelo_base.yaml", ruta)
-            nueva = cargar_ronda(ronda_id, casa)
+        nueva = cargar_ronda(ronda_id, casa)
+        contenido = contenido_base(nueva, ticker)
+        em = next((e for e in nueva["emisoras"] if e["ticker"] == ticker), None)
+        if contenido is not None and em and ruta_trabajo(casa, em, nueva) == ruta:
+            ruta.write_bytes(contenido)
             if ticker in sin_notas and nueva.get("formato_notas") == FORMATO_NOTAS:
                 (ruta.parent / "notas.md").write_text(base_notas(nueva, ticker), encoding="utf-8")
             for p in (x for x in (final / ticker).iterdir() if x.is_file() and x.name != "modelo_base.yaml"):

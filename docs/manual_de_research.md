@@ -158,7 +158,7 @@ decide, por escrito, si la recomendación se **mantiene o cambia**. Es obligator
 
 Ver `docs/metodologia_valuacion.md`. Resumen: todo modelo vive en `modelo.yaml`, se corre con el motor estándar,
 proyecta **mínimo 5 años**, usa los supuestos macro de la casa salvo excepción justificada, y produce PO a 12 meses.
-Ningún PO se calcula "a mano" fuera del motor.
+Ningún PO se calcula "a mano" fuera del motor, salvo en las rondas de Conclave de modelo libre (`docs/consenso_a_ciegas.md`).
 
 ## 8. Estilo
 

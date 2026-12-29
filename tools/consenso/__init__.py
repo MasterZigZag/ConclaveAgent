@@ -24,6 +24,7 @@ import yaml
 from tools.modelo import ModelError, core, run_model
 from tools.modelo import envio as _envio
 
+from . import libre as _libre
 from . import notas as _notas
 
 REPO_ROOT = core.REPO_ROOT
@@ -54,6 +55,10 @@ def cargar_ronda(ronda_id: str, root: Path = REPO_ROOT) -> dict:
         raise ErrorConsenso(f"{d / 'ronda.yaml'}: faltan id, fecha_corte o emisoras, o el id no coincide con la carpeta")
     r["dir"] = d
     r["fecha_corte"] = str(r["fecha_corte"])
+    try:
+        _libre.es_libre(r)
+    except _libre.ErrorEntrega as e:
+        raise ErrorConsenso(str(e)) from None
     return r
 
 
@@ -81,6 +86,8 @@ def huella_ronda(ronda: dict) -> str:
     h.update(json.dumps({k: ronda.get(k) for k in ("id", "fecha_corte", "calificaciones")}, sort_keys=True).encode())
     if datos_propios(ronda):      # solo entonces: la huella de las rondas de datos comunes no cambia
         h.update(b"datos: propios")
+    if _libre.es_libre(ronda):
+        h.update(f"modelo: libre {ronda.get('anos_estimados', _libre.ANOS)}".encode())
     macro = ronda["dir"] / str(ronda.get("macro_referencia") or "")
     if ronda.get("macro_referencia") and macro.exists():
         h.update(macro.read_bytes())
@@ -103,6 +110,31 @@ def ruta_modelo(casa: Path, em: dict, ronda_id: str | None = None) -> Path:
     return casa / "research" / "cobertura" / em["sector"] / em["ticker"] / "modelo.yaml"
 
 
+def ruta_trabajo(casa: Path, em: dict, ronda: dict) -> Path:
+    """El archivo que la casa llena para la emisora: `entrega.yaml` si la ronda es de modelo libre; si no, su `modelo.yaml`."""
+    if _libre.es_libre(ronda):
+        return _libre.carpeta(casa, ronda["id"], em["ticker"]) / "entrega.yaml"
+    return ruta_modelo(casa, em, ronda["id"])
+
+
+def archivo_paquete(ronda: dict, ticker: str) -> Path:
+    """El archivo del paquete que se publica para la emisora."""
+    return ronda["dir"] / ticker / ("ficha.yaml" if _libre.es_libre(ronda) else "modelo_base.yaml")
+
+
+def contenido_base(ronda: dict, ticker: str) -> bytes | None:
+    """Lo que la casa recibe para llenar, sin tocar; None si el paquete no está publicado."""
+    p = archivo_paquete(ronda, ticker)
+    if not p.exists():
+        return None
+    if not _libre.es_libre(ronda):
+        return p.read_bytes()
+    try:
+        return _libre.base(ronda, ticker, core.load_yaml(p)).encode("utf-8")
+    except (KeyError, TypeError, IndexError, ValueError, yaml.YAMLError) as e:
+        raise ErrorConsenso(f"{ticker}: la ficha de la ronda está dañada ({type(e).__name__})") from None
+
+
 def _equipo(casa: Path) -> dict:
     p = casa / "research" / "equipo.yaml"
     if not p.exists():
@@ -123,27 +155,29 @@ def instalar(ronda_id: str, casa: Path = REPO_ROOT, origen: Path = REPO_ROOT, em
     """Deja los modelos base y los insumos de la ronda en la casa. Nunca sobrescribe un modelo existente.
     Con `aparte`, los deja en research/consenso/<ronda>/<TICKER>/ y no toca la cobertura de la casa."""
     ronda, avisos = cargar_ronda(ronda_id, origen), []
+    libre = _libre.es_libre(ronda)
     for em in ronda["emisoras"]:
         if emisoras and em["ticker"] not in emisoras:
             continue
         paquete = ronda["dir"] / em["ticker"]
-        destino = ruta_aparte(casa, em, ronda["id"]) if aparte else ruta_modelo(casa, em, ronda["id"])
-        if not (paquete / "modelo_base.yaml").exists():
+        destino = ruta_aparte(casa, em, ronda["id"]) if aparte and not libre else ruta_trabajo(casa, em, ronda)
+        contenido = contenido_base(ronda, em["ticker"])
+        if contenido is None:
             avisos.append(f"{em['ticker']}: el paquete aún no está publicado")
             continue
         if destino.exists():
-            avisos.append(f"{em['ticker']}: ya hay un modelo en {destino.relative_to(casa)}; no se toca"
+            avisos.append(f"{em['ticker']}: ya hay {'una entrega' if libre else 'un modelo'} en {destino.relative_to(casa)}; no se toca"
                           + ("" if aparte or "consenso" in destino.parts else " (si es tu cobertura propia, usa --aparte)"))
             continue
         destino.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(paquete / "modelo_base.yaml", destino)
+        destino.write_bytes(contenido)
         (destino.parent / "insumos").mkdir(exist_ok=True)
         for p in sorted(x for x in paquete.iterdir() if x.is_file() and x.name != "modelo_base.yaml"):
             shutil.copy2(p, destino.parent / "insumos" / p.name)
         notas = destino.parent / "notas.md"
         if ronda.get("formato_notas") == _notas.FORMATO and not notas.exists():
             notas.write_text(base_notas(ronda, em["ticker"]), encoding="utf-8")
-        avisos.append(f"{em['ticker']}: modelo base en {destino.relative_to(casa)} e insumos en insumos/")
+        avisos.append(f"{em['ticker']}: {'entrega por llenar' if libre else 'modelo base'} en {destino.relative_to(casa)} e insumos en insumos/")
     macro = ronda["dir"] / str(ronda.get("macro_referencia") or "")
     if ronda.get("macro_referencia") and macro.exists():
         propio = casa / "research" / "macro" / "supuestos_macro.yaml"
@@ -227,22 +261,50 @@ def _texto(v) -> bool:
     return isinstance(v, str) and len(v.strip()) >= 20
 
 
+def _id_declarado(casa: Path) -> str | None:
+    try:
+        x = _libre.leer(casa / "research" / "equipo.yaml").get("id")
+    except _libre.ErrorEntrega:
+        return None
+    return x if isinstance(x, str) and len(x) <= 60 else None
+
+
+def _problemas_notas(carpeta: Path, ronda: dict, resumen: dict | None) -> list[str]:
+    con_formato, notas = ronda.get("formato_notas") is not None, carpeta / "notas.md"
+    if not notas.exists():
+        return ["falta notas.md: copia tools/consenso/notas_base.md junto al modelo y llena sus secciones" if con_formato
+                else "falta notas.md (tesis, supuestos, cómo se fijó el Ke, riesgos)"]
+    return _notas.problemas(notas, resumen, ronda["formato_notas"]) if con_formato else []
+
+
 def verificar(ronda_id: str, casa: Path = REPO_ROOT, origen: Path = REPO_ROOT, emisoras: list[str] | None = None) -> dict:
     """Comprueba, por emisora de la ronda, que el modelo de la casa conserva los datos comunes, corre con el motor
     y trae su razonamiento. Devuelve {ticker: {estado, problemas, resumen}}; estado: ok | con_problemas | sin_modelo."""
     ronda, out = cargar_ronda(ronda_id, origen), {}
     comunes = ronda.get("calificaciones")
     with entorno_de(casa):
-        cfg = core.load_config()
+        cfg = {} if _libre.es_libre(ronda) and comunes else core.load_config()
+        equipo_id = _id_declarado(casa) if _libre.es_libre(ronda) else None
         for em in ronda["emisoras"]:
             t = em["ticker"]
             if emisoras and t not in emisoras:
                 continue
-            ruta, base_p = ruta_modelo(casa, em, ronda["id"]), ronda["dir"] / t / "modelo_base.yaml"
+            ruta, base_p = ruta_trabajo(casa, em, ronda), archivo_paquete(ronda, t)
             if not ruta.exists():
                 out[t] = {"estado": "sin_modelo", "problemas": [], "resumen": None}
                 continue
             problemas, resumen = [], None
+            if _libre.es_libre(ronda):
+                if not base_p.exists():
+                    out[t] = {"estado": "con_problemas", "problemas": ["el paquete de la ronda no tiene ficha.yaml"], "resumen": None}
+                    continue
+                if not all(_libre.dentro(casa, ruta.parent / x) for x in ("entrega.yaml", "notas.md", "modelo")):
+                    out[t] = {"estado": "con_problemas", "problemas": ["la entrega no puede traer enlaces a otros archivos o carpetas: copia los archivos"], "resumen": None}
+                    continue
+                problemas, resumen = _libre.revisar_entrega(ruta, ronda, core.load_yaml(base_p), comunes or cfg["calificaciones"], equipo_id)
+                problemas += _problemas_notas(ruta.parent, ronda, resumen)
+                out[t] = {"estado": "con_problemas" if problemas else "ok", "problemas": problemas, "resumen": resumen}
+                continue
             try:
                 modelo = core.load_yaml(ruta)
                 if not isinstance(modelo, dict) or any(not isinstance(modelo.get(k) or {}, dict) for k in ("meta", "market", "historical", "assumptions", "valuation")):
@@ -270,11 +332,7 @@ def verificar(ronda_id: str, casa: Path = REPO_ROOT, origen: Path = REPO_ROOT, e
                 problemas.append("assumptions.rationale: falta el razonamiento de los supuestos")
             if not _texto((modelo.get("valuation") or {}).get("rationale")):
                 problemas.append("valuation.rationale: falta el razonamiento de la valuación")
-            if not (ruta.parent / "notas.md").exists():
-                problemas.append("falta notas.md: copia tools/consenso/notas_base.md junto al modelo y llena sus secciones" if ronda.get("formato_notas") is not None
-                                 else "falta notas.md (tesis, supuestos, cómo se fijó el Ke, riesgos)")
-            elif ronda.get("formato_notas") is not None:
-                problemas += _notas.problemas(ruta.parent / "notas.md", resumen, ronda["formato_notas"])
+            problemas += _problemas_notas(ruta.parent, ronda, resumen)
             out[t] = {"estado": "con_problemas" if problemas else "ok", "problemas": problemas, "resumen": resumen}
     return out
 
@@ -295,7 +353,8 @@ def enviar(ronda_id: str, casa: Path = REPO_ROOT, origen: Path = REPO_ROOT, emis
     if not buenas:
         raise ErrorConsenso("Ningún modelo de la ronda está listo (corre `bajar` y completa al menos una emisora)")
     series = {em["ticker"]: {"estado": "cubierta",
-                             "serie": (core.load_yaml(ruta_modelo(casa, em, ronda["id"])).get("meta") or {}).get("serie")}
+                             "serie": (core.load_yaml(archivo_paquete(ronda, em["ticker"]) if _libre.es_libre(ronda)
+                                                      else ruta_modelo(casa, em, ronda["id"])).get("meta") or {}).get("serie")}
               for em in ronda["emisoras"] if em["ticker"] in buenas}
     macro_p = casa / "research" / "macro" / "supuestos_macro.yaml"
     macro = yaml.safe_load(macro_p.read_text(encoding="utf-8")) if macro_p.exists() else None
@@ -328,6 +387,66 @@ def ultimo_envio(casa: Path, ronda: dict) -> tuple[dict, Path] | None:
 
 # --------------------------------------------------------------------------- comprobación del envío (revisar)
 
+DEL_UNIVERSO = ("serie", "isin", "subsector")     # campos del envío que no salen de la entrega
+
+
+def _iguales(a, b) -> bool:
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_iguales(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(map(_iguales, a, b))
+    if isinstance(a, float) or isinstance(b, float):
+        return isinstance(a, (int, float)) and isinstance(b, (int, float)) and abs(a - b) <= 1e-6 * max(1.0, abs(a))
+    return a == b
+
+
+def _para_enviar(resumen: dict) -> dict:
+    return {k: x for k, x in json.loads(json.dumps(_envio.emisora_desde_resumen(resumen), default=str)).items() if k not in DEL_UNIVERSO}
+
+
+def al_dia(resumen: dict, enviada: dict) -> bool:
+    """Ronda de modelo libre: ¿lo enviado es lo que hoy dice la entrega?"""
+    return _iguales(_para_enviar(resumen), {k: x for k, x in enviada.items() if k not in DEL_UNIVERSO})
+
+
+def convertir(ronda_id: str, ticker: str, casa: Path = REPO_ROOT, origen: Path = REPO_ROOT) -> str:
+    """Motor estándar, opcional, en una ronda de modelo libre. La primera vez deja `modelo/modelo.yaml` con los hechos; ya lleno, lo corre y
+    pasa sus resultados a `entrega.yaml`."""
+    ronda = cargar_ronda(ronda_id, origen)
+    em = next((e for e in ronda["emisoras"] if e["ticker"] == ticker), None)
+    if em is None or not _libre.es_libre(ronda):
+        raise ErrorConsenso(f"{ticker} no es de {ronda_id}, o la ronda no es de modelo libre")
+    if contenido_base(ronda, ticker) is None:
+        raise ErrorConsenso(f"{ticker}: el paquete aún no está publicado")
+    ficha, entrega = core.load_yaml(archivo_paquete(ronda, ticker)), ruta_trabajo(casa, em, ronda)
+    if not entrega.exists():
+        raise ErrorConsenso(f"primero: python -m tools.consenso bajar {ronda_id} --emisoras {ticker}")
+    ruta = entrega.parent / "modelo" / "modelo.yaml"
+    if not ruta.exists():
+        ruta.parent.mkdir(exist_ok=True)
+        ruta.write_text(_libre.modelo_estandar(ronda, ficha), encoding="utf-8")
+        return f"Modelo del motor estándar en {ruta.relative_to(casa)}, con los supuestos en null. Llénalo y vuelve a correr este comando."
+    try:
+        m = core.load_yaml(ruta)
+        cambios = [k for k in ("historical",) if m.get(k) != ficha[k]] + [
+            f"market.{k}" for k, v in ficha["market"].items() if (m.get("market") or {}).get(k) != v]
+        if cambios:
+            raise ErrorConsenso(f"{ruta.relative_to(casa)}: cambió respecto de la ficha: {', '.join(cambios)}")
+        with entorno_de(casa):
+            res = run_model(m)
+            fx = None
+            if ficha["meta"]["currency"] != ficha["market"].get("price_currency", "MXN"):
+                fx = core.fx_rates(m["meta"], m["market"], m["valuation"], [])[0]
+        previa = _libre.leer(entrega)
+        nueva = _libre.desde_motor(res, m, ficha, ronda, previa, fx)
+    except (ModelError, _libre.ErrorEntrega, yaml.YAMLError) as e:
+        raise ErrorConsenso(f"{ruta.relative_to(casa)}: {e}") from None
+    entrega.write_text(_libre.texto_entrega(nueva, f"# {ticker} - ENTREGA DE LA RONDA {ronda_id}, armada con modelo/modelo.yaml. `convertir` reemplaza `estimados` y `valuacion`.\n"),
+                       encoding="utf-8")
+    return "\n".join([f"{entrega.relative_to(casa)} quedó con los resultados del motor. Completa `enfoque` y la explicación de cada método.",
+                      *[f"  AVISO: {x}" for x in _libre.reemplazos(previa, nueva)], *[f"  ALERTA del motor: {x}" for x in res.warnings]])
+
+
 def revisar(casa: Path, ronda_id: str, origen: Path = REPO_ROOT) -> dict:
     """Valida el envío de una casa: huella de la ronda, datos comunes intactos y PO reproducible con el motor del
     organizador. Devuelve {equipo, envio, aceptadas: [tickers], rechazadas: {ticker: [motivos]}, avisos: [...]}."""
@@ -338,15 +457,20 @@ def revisar(casa: Path, ronda_id: str, origen: Path = REPO_ROOT) -> dict:
     env, ruta = ult
     avisos, rechazadas, aceptadas = [], {}, []
     errs = _envio.validar_envio(env)
+    try:
+        json.dumps(env, allow_nan=False, ensure_ascii=False).encode("utf-8")
+    except ValueError:
+        errs = [*errs, "trae cifras que no son números o caracteres que no son válidos"]
     if errs:
-        return {"equipo": env.get("equipo"), "envio": env.get("id"), "aceptadas": [], "rechazadas": {},
+        eq = env.get("equipo")
+        return {"equipo": eq if isinstance(eq, dict) and isinstance(eq.get("id"), str) else None, "envio": str(env.get("id"))[:100], "invalido": True, "aceptadas": [], "rechazadas": {},
                 "avisos": ["el envío no cumple el esquema v1: " + "; ".join(errs[:5])]}
     esperado = f"{ronda['id']}:{huella_ronda(ronda)}"
     if env["corrida"].get("hash_paquete_insumos") != esperado:
         avisos.append(f"huella del paquete distinta (envío {env['corrida'].get('hash_paquete_insumos')}, ronda {esperado})")
     if env["corrida"]["fecha_corte"] != ronda["fecha_corte"]:
         avisos.append("la fecha de corte del envío no es la de la ronda")
-    if env["corrida"].get("version_motor") != _envio.hash_files(origen / "tools" / "modelo", ("*.py",)):
+    if not _libre.es_libre(ronda) and env["corrida"].get("version_motor") != _envio.hash_files(origen / "tools" / "modelo", ("*.py",)):
         avisos.append("la casa usó otra versión del motor; se reproduce con el motor de la ronda")
     if not env["equipo"].get("modelo_llm"):
         avisos.append("la casa no declaró su modelo de IA (equipo.modelo_llm)")
@@ -358,6 +482,12 @@ def revisar(casa: Path, ronda_id: str, origen: Path = REPO_ROOT) -> dict:
             rechazadas[t] = ["la emisora no es de la ronda o la casa no entregó el modelo"]
             continue
         motivos = list(v["problemas"])
+        if _libre.es_libre(ronda) and v["resumen"] is not None:
+            avisos += [f"{t}: {x}" for x in v["resumen"]["warnings"]]
+            calculada = _para_enviar(v["resumen"])
+            if not al_dia(v["resumen"], e):
+                motivos.append("lo enviado no es lo que hoy dice entrega.yaml: corre enviar otra vez")
+            e.update(calculada)
         if v["resumen"] is not None:
             po = v["resumen"]["target_price"]
             if abs(po - e["target_price"]) > TOLERANCIA_PO * max(1.0, abs(po)):

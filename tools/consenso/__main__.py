@@ -10,6 +10,7 @@ Canal con Conclave (repositorio público de avisos y rondas):
 Participante:
     python -m tools.consenso rondas
     python -m tools.consenso bajar <ronda> [--emisoras AMX,WALMEX] [--aparte]
+    python -m tools.consenso convertir <ronda> <TICKER>     # solo en rondas de modelo libre: usa el motor estándar, si quieres
     python -m tools.consenso verificar <ronda> [--emisoras ...]
     python -m tools.consenso enviar <ronda> [--emisoras ...]
 Comprobación (la misma que aplica el organizador para aceptar un envío):
@@ -29,12 +30,19 @@ import yaml
 
 from . import avisos as canal
 from . import casa as alta
-from . import (ID_PLANTILLA, ErrorConsenso, REPO_ROOT, _equipo, cargar_ronda, enviar, huella_paquete,
+from . import (ID_PLANTILLA, ErrorConsenso, REPO_ROOT, _equipo, cargar_ronda, convertir, enviar, huella_paquete,
                huella_ronda, instalar, revisar, rondas, verificar)
 
 
 def _lista(v: str | None) -> list[str] | None:
     return [x.strip().upper() for x in v.split(",") if x.strip()] if v else None
+
+
+def _avisos_libre(resumen: dict | None, antes: str = "") -> None:
+    """Rondas de modelo libre: cifras que conviene confirmar. No impiden entregar."""
+    if resumen and "enfoque" in resumen:
+        for x in resumen["warnings"]:
+            print(f"  aviso: {antes}{x}")
 
 
 def main(argv=None) -> int:
@@ -53,8 +61,8 @@ def main(argv=None) -> int:
     sub.add_parser("apartar", help="Antes de un turno: evita que dos sesiones trabajen lo mismo")
     sub.add_parser("siguiente", help="Dice qué le toca hacer ahora a tu casa; no cambia nada")
     sub.add_parser("rondas", help="Rondas disponibles en este repositorio")
-    for nombre, ayuda in (("bajar", "Instala modelos base e insumos de la ronda (no sobrescribe)"),
-                          ("verificar", "Comprueba que tus modelos conservan los datos comunes y corren"),
+    for nombre, ayuda in (("bajar", "Deja lo que hay que llenar y los insumos de la ronda (no sobrescribe)"),
+                          ("verificar", "Comprueba que lo que llevas está completo y cuadra con los datos de la ronda"),
                           ("enviar", "Arma tu envío de la ronda con las emisoras listas")):
         p = sub.add_parser(nombre, help=ayuda)
         p.add_argument("ronda")
@@ -62,6 +70,8 @@ def main(argv=None) -> int:
         if nombre == "bajar":
             p.add_argument("--aparte", action="store_true",
                            help="deja los modelos en research/consenso/<ronda>/ sin tocar tu cobertura propia")
+    p = sub.add_parser("convertir", help="Rondas de modelo libre: usa el motor estándar (opcional) y pasa su resultado a entrega.yaml")
+    p.add_argument("ronda"), p.add_argument("ticker", type=str.upper)
     p = sub.add_parser("bloqueadas", help="Emisoras que tu agente marcó como bloqueadas en rondas vigentes")
     p.add_argument("--issues", action="store_true", help="abre un issue por emisora en este repositorio (lo usa GitHub Actions)")
     p = sub.add_parser("avisos", help="Avisos de Conclave que tu casa no ha leído")
@@ -113,6 +123,8 @@ def main(argv=None) -> int:
             for r in rondas():
                 print(f"{r['id']}: {r.get('nombre', '')} | estado {r.get('estado')} | corte {r['fecha_corte']} | "
                       f"cierre {r.get('cierre') or 'por definir'} | {', '.join(e['ticker'] for e in r['emisoras'])}")
+        elif a.cmd == "convertir":
+            print(convertir(a.ronda, a.ticker))
         elif a.cmd == "bloqueadas":
             canal.actualizar()
             print("\n".join(canal.bloqueadas(issues=a.issues)) or "Ninguna emisora bloqueada.")
@@ -144,7 +156,7 @@ def main(argv=None) -> int:
         elif a.cmd == "bajar":
             for linea in instalar(a.ronda, emisoras=_lista(a.emisoras), aparte=a.aparte):
                 print(linea)
-            print(f"Siguiente paso: lee rondas/{a.ronda}/LEEME.md y docs/consenso_a_ciegas.md, completa cada modelo y corre `verificar`.")
+            print(f"Siguiente paso: lee rondas/{a.ronda}/LEEME.md y docs/consenso_a_ciegas.md, completa cada emisora y corre `verificar`.")
         elif a.cmd == "verificar":
             ver = verificar(a.ronda, emisoras=_lista(a.emisoras))
             for t, v in ver.items():
@@ -153,10 +165,13 @@ def main(argv=None) -> int:
                 print(f"{t}: {v['estado']}{extra}")
                 for pr in v["problemas"]:
                     print(f"  - {pr}")
+                _avisos_libre(s)
             return 1 if any(v["estado"] == "con_problemas" for v in ver.values()) else 0
         elif a.cmd == "enviar":
             env, ruta, ver = enviar(a.ronda, emisoras=_lista(a.emisoras))
             print(f"Envío {env['id']}: {len(env['emisoras'])} emisoras ({', '.join(e['ticker'] for e in env['emisoras'])})")
+            for t, v in ver.items():
+                _avisos_libre(v["resumen"], t + ": ")
             faltan = [t for t, v in ver.items() if v["estado"] == "sin_modelo"]
             if faltan:
                 print(f"  Sin modelo (no entran): {', '.join(faltan)}")

@@ -12,7 +12,8 @@ Antes de trabajar lee **siempre** `docs/manual_analista.md` (tu procedimiento), 
 `docs/metodologia_valuacion.md` y `research/macro/supuestos_macro.yaml`. Tu cobertura (actual y potencial)
 está en `research/universo.yaml` bajo `sectores.consumo`; trabajas en `research/cobertura/consumo/<TICKER>/`.
 
-El modelo de cada emisora se construye **con el motor estándar** (`python -m tools.modelo ...`); mínimo 5 años
+El modelo de cada emisora se construye **con el motor estándar** (`python -m tools.modelo ...`); salvo en las rondas de
+Conclave de modelo libre (`docs/consenso_a_ciegas.md`); mínimo 5 años
 de proyección y precio objetivo a 12 meses. Nunca inventes cifras: todo dato con fuente en `fuentes.md`.
 
 ## Particularidades del sector
